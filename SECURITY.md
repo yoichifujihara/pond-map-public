@@ -195,6 +195,12 @@ Leaflet のポップアップについても、HTML文字列ではなく
 （`assets/js/app.js` の `buildExternalLinks()`）。
 HTML文字列の組み立ては行っていません。
 
+ポップアップの閉じるボタンの操作名（`aria-label`・`title`）と、拡大・縮小ボタンの操作名
+（`zoomInTitle`・`zoomOutTitle`）は、コード内に固定した日本語の文字列（「閉じる」「拡大」「縮小」）を
+`setAttribute()` や Leaflet の設定値として渡しているだけです。
+指で操作する端末かどうかの判定には `window.matchMedia('(pointer: coarse)')` を読み取るだけで、
+情報の保存や送信はしません。画面の配置（2列など）は CSS だけで切り替えています。
+
 なお、Leaflet へ HTML 文字列として渡しているのは、地図右下の出典表示
 （国土地理院へのリンク、および Leaflet へのリンク）の 2 つの固定文字列だけです。
 いずれも `assets/js/app.js` の先頭に定数として記述しており、
@@ -207,6 +213,7 @@ JSON・利用者入力・URL 由来の値は一切含みません。
 検索文字列は次の用途にのみ使用します。
 
 1. `String.prototype.normalize('NFKC')`、カタカナからひらがなへの置き換え、
+   濁点・半濁点の除去（`normalize('NFD')` で分けて U+3099・U+309A を除き、`normalize('NFC')` で戻す）、
    `toLowerCase()` による正規化
 2. `String.prototype.indexOf()` による部分一致判定
 

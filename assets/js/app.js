@@ -28,8 +28,15 @@
        文字のみの表記に差し替えています。 */
     attributionPrefix: '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>',
 
-    tileMinZoom: 5,
+    /* 地図を縮小できる限度（7 より広くすると日本の大半が映り、石川県が分かりにくくなる） */
+    tileMinZoom: 7,
     tileMaxZoom: 18,
+
+    /* 表示範囲に合わせるとき（初期表示・市町の絞り込み・クリア）のズームの刻み。
+       県全域などが地図いっぱいに入るよう 0.25 段刻みにする。
+       それ以外（＋／−ボタン・ホイール・ピンチ）は 1 段刻みで、整数のズームに戻る
+       （整数のズームでは背景地図の文字が縮まない） */
+    zoomSnap: 0.25,
 
     /* 初期表示時の最大ズーム（データ範囲に合わせて自動調整） */
     initialMaxZoom: 12,
@@ -74,8 +81,10 @@
       { maxZoom: 99, radius: 5 }
     ],
 
-    /* 地図上の円を指で押しやすくするための当たり判定の広さ（ピクセル） */
+    /* 地図上の円の当たり判定の広さ（ピクセル）。
+       指で操作する端末（スマートフォン・タブレット）では広くする */
     tapTolerance: 6,
+    touchTolerance: 15,
 
     /* 防災重点農業用ため池の表記（ポップアップの「区分」欄と件数表示） */
     jutenLabel: '防災重点農業用ため池',
@@ -153,6 +162,10 @@
   /* 一覧から選んだため池（ポップアップで先頭に表示する） */
   var selectedEntry = null;
 
+  /* 一覧のボタンや検索から開いたポップアップを閉じたとき、フォーカスを戻す先
+     （地図の丸を押して開いたときは null） */
+  var returnFocusTo = null;
+
   var elCitySelect = document.getElementById('city-select');
   var elNameInput = document.getElementById('name-input');
   var elTypeAll = document.getElementById('type-all');
@@ -163,6 +176,7 @@
   var elMapMessage = document.getElementById('map-message');
   var elResults = document.getElementById('results');
   var elResultList = document.getElementById('result-list');
+  var elResultsHeading = document.getElementById('results-heading');
   var elDataSource = document.getElementById('data-source');
 
 
@@ -185,7 +199,8 @@
      ・全角英数と半角英数の違いを吸収（NFKC正規化）
      ・大文字小文字の違いを吸収
      ・カタカナをひらがなにそろえる（よみがな検索用）
-     ・「ヶ」「ケ」「ヵ」の表記の違いを吸収（例：三ヶ村／三ケ村）    */
+     ・「ヶ」「ケ」「ヵ」の表記の違いを吸収（例：三ヶ村／三ケ村）
+     ・濁点・半濁点の有無を区別しない（例：なかつつみ／なかづつみ）  */
   function toSearchKey(value) {
     var s = (value === null || value === undefined) ? '' : String(value);
     if (typeof s.normalize === 'function') {
@@ -195,6 +210,10 @@
       return String.fromCharCode(ch.charCodeAt(0) - 0x60);
     });
     s = s.replace(/\u3095/g, '\u304b').replace(/\u3096/g, '\u3051');  /* ゕ→か、ゖ→け */
+    if (typeof s.normalize === 'function') {
+      /* 濁点・半濁点を分けてから取り除き、元の形に戻す（づ→つ、ぱ→は） */
+      s = s.normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC');
+    }
     return s.toLowerCase();
   }
 
@@ -294,23 +313,42 @@
     return wrap;
   }
 
-  /* ため池1か所分の情報 */
+  /* ため池1か所分の情報
+     並び：ため池名 → よみがな → 区分（凡例と同じ色の丸＋文字）→ コード・市町・所在地 → 諸元 */
   function buildPondItem(entry) {
     var rec = entry.rec;
     var item = document.createElement('div');
     item.className = 'pond-item';
 
+    /* tabindex="-1"：ポップアップを開いたときに、ここへフォーカスを移すため */
     var title = document.createElement('h2');
     title.className = 'pond-name';
+    title.tabIndex = -1;
     title.textContent = displayText(rec.name);
     item.appendChild(title);
+
+    var kana = (rec.kana === null || rec.kana === undefined) ? '' : String(rec.kana).trim();
+    if (kana !== '') {
+      var kanaLine = document.createElement('p');
+      kanaLine.className = 'pond-kana';
+      kanaLine.textContent = kana;
+      item.appendChild(kanaLine);
+    }
+
+    var type = document.createElement('p');
+    type.className = 'pond-type';
+    var mark = document.createElement('span');
+    mark.className = 'legend-mark ' + (entry.juten ? 'legend-mark-juten' : 'legend-mark-other');
+    mark.setAttribute('aria-hidden', 'true');
+    type.appendChild(mark);
+    type.appendChild(document.createTextNode(entry.juten ? CONFIG.jutenLabel : CONFIG.otherLabel));
+    item.appendChild(type);
 
     var dl = document.createElement('dl');
     appendRow(dl, 'ため池コード', displayText(rec.code));
     /* 市町はポップアップでは元の値をそのまま表示する */
     appendRow(dl, '市町', displayText(rec.city));
     appendRow(dl, '所在地', displayText(rec.addr));
-    appendRow(dl, '区分', entry.juten ? CONFIG.jutenLabel : CONFIG.otherLabel);
 
     for (var i = 0; i < CONFIG.numericFields.length; i++) {
       var f = CONFIG.numericFields[i];
@@ -347,7 +385,7 @@
     if (list.length > 1) {
       var note = document.createElement('p');
       note.className = 'pond-multi';
-      note.textContent = 'この地点には ' + list.length + ' か所のため池があります。';
+      note.textContent = 'この地点に ' + list.length + ' か所あります。下へ送るとすべて見られます。';
       box.appendChild(note);
     }
 
@@ -365,14 +403,57 @@
      ========================================================== */
 
   function createMap() {
+    /* 指で操作する端末か（主な入力が指）。Leaflet 1.9 の L.Browser.touch は
+       マウスの PC でも true になるため、画面の性質（pointer: coarse）で判断する */
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
     map = L.map('map', {
-      renderer: L.canvas({ tolerance: CONFIG.tapTolerance }),
+      renderer: L.canvas({ tolerance: coarse ? CONFIG.touchTolerance : CONFIG.tapTolerance }),
+      zoomSnap: 1,
+      zoomControl: false,
       minZoom: CONFIG.tileMinZoom,
       maxZoom: CONFIG.tileMaxZoom
     });
 
+    /* 拡大・縮小ボタン（操作名を日本語にする） */
+    L.control.zoom({ zoomInTitle: '拡大', zoomOutTitle: '縮小' }).addTo(map);
+
     map.setView(CONFIG.fallbackCenter, CONFIG.fallbackZoom);
     map.attributionControl.setPrefix(CONFIG.attributionPrefix);
+
+    /* ポップアップを開いたら、閉じるボタンの操作名を日本語にする。
+       一覧や検索から開いたときは、ため池名へフォーカスを移す（キーボードや読み上げで続けて読めるように）。
+       地図の丸を押して開いたときは移さない（ため池名に枠が出ないように） */
+    map.on('popupopen', function (e) {
+      var el = e.popup.getElement();
+      var close = el.querySelector('.leaflet-popup-close-button');
+      if (close) {
+        close.setAttribute('aria-label', '閉じる');
+        close.title = '閉じる';
+      }
+      var name = el.querySelector('.pond-name');
+      if (name && returnFocusTo) {
+        name.focus({ preventScroll: true });
+      }
+    });
+
+    /* 一覧や検索から開いたポップアップを閉じたら、開いた元へフォーカスを戻す
+       （フォーカスがポップアップの中にあったときだけ） */
+    map.on('popupclose', function (e) {
+      var active = document.activeElement;
+      var inPopup = !active || active === document.body || e.popup.getElement().contains(active);
+      if (returnFocusTo && inPopup && document.body.contains(returnFocusTo)) {
+        returnFocusTo.focus({ preventScroll: true });
+      }
+      returnFocusTo = null;
+    });
+
+    /* Escape キーでポップアップを閉じる（ポップアップの中にフォーカスがあるときも） */
+    map.getContainer().addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        map.closePopup();
+      }
+    });
 
     var tiles = L.tileLayer(CONFIG.tileUrl, {
       minZoom: CONFIG.tileMinZoom,
@@ -463,7 +544,6 @@
       entries.push(entry);
     }
 
-    var options = popupOptions();
     var zoom = map.getZoom();
     for (var j = 0; j < points.length; j++) {
       var p = points[j];
@@ -471,7 +551,10 @@
         p.juten ? CONFIG.jutenMarkerStyle : CONFIG.markerStyle);
       p.marker.setRadius(radiusFor(zoom));
       /* ポップアップの中身は開いたときに組み立てる */
-      p.marker.bindPopup(makePopupBuilder(p), options);
+      p.marker.bindPopup(makePopupBuilder(p), {
+        autoPanPaddingTopLeft: [64, 10],
+        autoPanPaddingBottomRight: [10, 10]
+      });
     }
 
     return skipped;
@@ -495,20 +578,16 @@
     }
   }
 
-  /* ポップアップの大きさを地図の大きさに合わせる。
-     左上の拡大・縮小ボタンに重ならないよう、左側を空けて表示する。 */
-  function popupOptions() {
-    var size = map.getSize();
-    return {
-      maxWidth: Math.max(200, Math.min(320, size.x - 130)),
-      maxHeight: Math.max(160, size.y - 110),
-      autoPanPaddingTopLeft: [64, 10],
-      autoPanPaddingBottomRight: [10, 10]
-    };
-  }
-
+  /* ポップアップを開くたびに、大きさをそのときの地図の大きさに合わせ、中身を組み立てる
+     （画面の向きを変えたときなどにも合うように）。
+     ・幅：左上の拡大・縮小ボタンに重ならないよう、左側を空ける
+     ・高さ：吹き出しの先と上下の余白を除いた高さ。これを超える分は中で送って見る */
   function makePopupBuilder(point) {
-    return function () {
+    return function (layer) {
+      var size = map.getSize();
+      var options = layer.getPopup().options;
+      options.maxWidth = Math.max(200, Math.min(320, size.x - 130));
+      options.maxHeight = Math.max(140, size.y - 70);
       return buildPopupContent(point);
     };
   }
@@ -550,9 +629,12 @@
     return latlngs.length > 0 ? L.latLngBounds(latlngs) : null;
   }
 
+  /* 表示範囲に合わせる。このときだけ 0.25 段刻みにし、終わったら 1 段刻みに戻す */
   function fitTo(bounds, maxZoom) {
     if (!bounds) { return; }
+    map.options.zoomSnap = CONFIG.zoomSnap;
     map.fitBounds(bounds, { padding: [24, 24], maxZoom: maxZoom });
+    map.options.zoomSnap = 1;
   }
 
   /* 絞り込み条件に合わせて地図上の地点を入れ替える */
@@ -570,11 +652,12 @@
       }
     }
 
-    /* 青の円が赤の円に隠れないよう、防災重点 → それ以外 の順に描く */
+    /* 防災重点（赤）の円がその他（青）の円に隠れないよう、その他 → 防災重点 の順に描く
+       （後から描いた円が上になり、押したときも上の円が選ばれる） */
     for (var pass = 0; pass < 2; pass++) {
       for (var j = 0; j < points.length; j++) {
         var p = points[j];
-        if (p.juten !== (pass === 0)) { continue; }
+        if (p.juten !== (pass === 1)) { continue; }
         for (var k = 0; k < p.entries.length; k++) {
           if (matchesFilter(p.entries[k])) {
             pondLayer.addLayer(p.marker);
@@ -614,8 +697,14 @@
     elResults.hidden = true;
   }
 
-  /* 1か所へ移動してポップアップを開く（移動はアニメーションなし） */
-  function focusEntry(entry) {
+  /* 1か所へ移動してポップアップを開く（移動はアニメーションなし）。
+     fromButton：一覧のボタンから開いたときのボタン（閉じたらここへフォーカスを戻す） */
+  function focusEntry(entry, fromButton) {
+    /* 検索欄（Enter）や検索ボタンから開いたときは、閉じたら検索ボタンへ戻す
+       （検索欄へ戻すと、スマートフォンでキーボードが開いてしまうため） */
+    var active = document.activeElement;
+    var from = fromButton ||
+      ((active === elNameInput || active === elSearchButton) ? elSearchButton : null);
     /* 地図の一部が画面の外にあるとき（検索結果の一覧で押し下げられたとき、
        スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし） */
     var rect = map.getContainer().getBoundingClientRect();
@@ -624,6 +713,7 @@
     }
     map.setView([entry.rec.lat, entry.rec.lon], CONFIG.focusZoom, { animate: false });
     map.closePopup();
+    returnFocusTo = from;
     selectedEntry = entry;
     entry.point.marker.openPopup();
   }
@@ -657,12 +747,15 @@
       elResultList.appendChild(li);
     }
 
+    /* 見出しに件数を出す（一覧に載せきれないときは、その旨も） */
+    elResultsHeading.textContent = '検索結果 ' + formatCount(matched.length) + ' 件' +
+      (matched.length > CONFIG.maxResults ? '（はじめの ' + CONFIG.maxResults + ' 件を表示）' : '');
     elResults.hidden = false;
   }
 
   function makeResultHandler(entry) {
-    return function () {
-      focusEntry(entry);
+    return function (event) {
+      focusEntry(entry, event.currentTarget);
     };
   }
 
@@ -721,13 +814,9 @@
       return;
     }
 
+    /* 件数はこの行にも出す（画面の読み上げで、件数が自動で読まれるように） */
     renderResults(matched);
-    if (matched.length > CONFIG.maxResults) {
-      setStatus('該当 ' + formatCount(matched.length) + ' か所のうち、はじめの ' +
-        CONFIG.maxResults + ' か所を一覧に表示しています。', false);
-    } else {
-      setStatus('該当 ' + matched.length + ' か所です。一覧から選んでください。', false);
-    }
+    setStatus('該当 ' + formatCount(matched.length) + ' か所です。一覧から選んでください。', false);
   }
 
   function onClear() {

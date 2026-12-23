@@ -17,11 +17,12 @@
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
+<!-- class="map-page"：幅の広い画面で「左に操作欄・右に地図」の2列にするための目印（style.css） -->
+<body class="map-page">
 
 <header class="site-header">
   <h1>石川県 ため池マップ</h1>
-  <a class="header-link" href="about.html" target="_blank" rel="noopener">このサイトについて</a>
+  <a class="header-link" href="about.html">このサイトについて</a>
 </header>
 
 <main>
@@ -39,9 +40,13 @@
         <option value="">すべての市町</option>
       </select>
     </div>
-    <div class="control-field">
+    <div class="control-field control-name">
       <label for="name-input">ため池名・コード</label>
-      <input type="text" id="name-input" autocomplete="off" placeholder="名称・よみがな・コードの一部">
+      <input type="text" id="name-input" autocomplete="off" enterkeyhint="search" placeholder="名称・よみ・コード">
+    </div>
+    <div class="control-buttons">
+      <button type="button" id="search-button">検索</button>
+      <button type="button" id="clear-button">クリア</button>
     </div>
     <fieldset class="control-radio">
       <legend>表示するため池</legend>
@@ -50,10 +55,6 @@
         <label for="type-juten"><input type="radio" name="pond-type" id="type-juten" value="juten">防災重点ため池のみ</label>
       </div>
     </fieldset>
-    <div class="control-buttons">
-      <button type="button" id="search-button">検索</button>
-      <button type="button" id="clear-button">クリア</button>
-    </div>
   </div>
 
   <!-- 件数・エラー等のメッセージ -->
@@ -65,11 +66,15 @@
     <ul id="result-list" class="result-list" aria-labelledby="results-heading"></ul>
   </div>
 
-  <!-- 凡例（色で区別し、ため池を押すとポップアップの「区分」にも文字で表示します） -->
-  <ul class="legend" aria-label="凡例">
-    <li><span class="legend-mark legend-mark-juten" aria-hidden="true"></span>防災重点農業用ため池（赤い丸）</li>
-    <li><span class="legend-mark legend-mark-other" aria-hidden="true"></span>その他のため池（青い丸）</li>
-  </ul>
+  <!-- 凡例と操作の手がかり（色で区別し、ため池を押すとポップアップにも区分を文字で表示します）。
+       凡例はラジオボタンと同じ短い言い方（防災重点ため池）。正式名称はポップアップと about.html の用語で示します -->
+  <div class="map-guide">
+    <ul class="legend" aria-label="凡例">
+      <li><span class="legend-mark legend-mark-juten" aria-hidden="true"></span>防災重点ため池（赤）</li>
+      <li><span class="legend-mark legend-mark-other" aria-hidden="true"></span>その他のため池（青）</li>
+    </ul>
+    <p class="map-hint">丸を押すと情報を表示します。<a href="about.html#terms">用語の説明</a></p>
+  </div>
 
   <!-- 地図 -->
   <div id="map" role="region" aria-label="ため池位置図"></div>
