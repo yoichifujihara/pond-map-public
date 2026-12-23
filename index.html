@@ -42,10 +42,13 @@
       <label for="name-input">ため池名・コード</label>
       <input type="text" id="name-input" autocomplete="off" placeholder="名称・よみがな・コードの一部">
     </div>
-    <div class="control-check">
-      <input type="checkbox" id="juten-only">
-      <label for="juten-only">防災重点農業用ため池のみ表示</label>
-    </div>
+    <fieldset class="control-radio">
+      <legend>表示するため池</legend>
+      <div class="radio-options">
+        <label for="type-all"><input type="radio" name="pond-type" id="type-all" value="all" checked>すべて</label>
+        <label for="type-juten"><input type="radio" name="pond-type" id="type-juten" value="juten">防災重点ため池のみ</label>
+      </div>
+    </fieldset>
     <div class="control-buttons">
       <button type="button" id="search-button">検索</button>
       <button type="button" id="clear-button">クリア</button>
@@ -63,8 +66,8 @@
 
   <!-- 凡例（色だけでなく丸の大きさでも区別しています） -->
   <ul class="legend" aria-label="凡例">
-    <li><span class="legend-mark legend-mark-juten" aria-hidden="true"></span>防災重点農業用ため池（大きい朱色の丸）</li>
-    <li><span class="legend-mark legend-mark-other" aria-hidden="true"></span>その他のため池（小さい青色の丸）</li>
+    <li><span class="legend-mark legend-mark-juten" aria-hidden="true"></span>防災重点農業用ため池（大きい赤い丸）</li>
+    <li><span class="legend-mark legend-mark-other" aria-hidden="true"></span>その他のため池（小さい青い丸）</li>
   </ul>
 
   <!-- 地図 -->

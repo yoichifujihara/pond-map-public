@@ -115,34 +115,48 @@ main {
   border-color: #0f2c48;
 }
 
-/* 防災重点のみ表示（ラベル全体を押せる大きさにする） */
-.control-check {
+/* 表示するため池（すべて／防災重点のみ）。ラベル全体を押せる大きさにする */
+.control-radio {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.control-radio legend {
+  margin-bottom: 3px;
+  padding: 0;
+  font-size: 0.875rem;
+  color: #444444;
+}
+
+.radio-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+
+.radio-options label {
   display: flex;
   align-items: center;
   min-height: 44px;
-}
-
-.control-check input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  flex: 0 0 auto;
+  padding: 0 10px 0 2px;
+  font-size: 1rem;
   cursor: pointer;
 }
 
-.control-check label {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 8px;
-  font-size: 1rem;
+.radio-options input {
+  width: 22px;
+  height: 22px;
+  margin: 0 6px 0 0;
+  flex: 0 0 auto;
   cursor: pointer;
 }
 
 /* キーボード操作時のフォーカス位置を分かりやすくする */
 #city-select:focus,
 #name-input:focus,
-.control-check input:focus,
+.radio-options input:focus,
 .control-buttons button:focus,
 .result-list button:focus {
   outline: 3px solid #b35c00;
@@ -249,8 +263,8 @@ main {
 .legend-mark-juten {
   width: 16px;
   height: 16px;
-  border: 2px solid #6b1d00;
-  background: #e8590c;
+  border: 2px solid #7f0000;
+  background: #d62728;
 }
 
 .legend-mark-other {
@@ -465,6 +479,10 @@ main {
   }
 
   .control-field {
+    margin-bottom: 8px;
+  }
+
+  .control-radio {
     margin-bottom: 8px;
   }
 
