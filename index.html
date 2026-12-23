@@ -22,33 +22,7 @@
 
 <header class="site-header">
   <h1>石川県 ため池マップ</h1>
-  <div class="header-actions">
-    <button type="button" id="share-button" class="share-button" aria-expanded="false" aria-controls="share-panel">共有</button>
-    <a class="header-link" href="about.html">このサイトについて</a>
-  </div>
-
-  <!--
-    共有：いま選んでいるため池と、市町・防災重点の絞り込みを開けるリンクと要約文を作り、コピーする。
-    外部への送信はしない（コピーは利用者がボタンを押したときだけ）。
-  -->
-  <div id="share-panel" class="share-panel" role="dialog" aria-labelledby="share-title" hidden>
-    <!-- 題：地図の位置や拡大の具合は共有しないため「リンクで共有」。tabindex="-1"：指やマウスで開いたときのフォーカスの置き場所 -->
-    <h2 id="share-title" class="share-title" tabindex="-1">リンクで共有</h2>
-    <!-- 説明文は、ため池を選んでいるかどうかで app.js が切り替える -->
-    <p id="share-note" class="share-note">選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。</p>
-    <label for="share-url">共有リンク</label>
-    <div class="share-row">
-      <input type="text" id="share-url" readonly autocomplete="off" spellcheck="false">
-      <button type="button" id="share-copy-url" class="share-primary">リンクをコピー</button>
-    </div>
-    <label for="share-text">要約文（メールなどに貼り付けられます）</label>
-    <textarea id="share-text" rows="9" readonly spellcheck="false"></textarea>
-    <div class="share-row share-actions">
-      <button type="button" id="share-copy-text">要約文をコピー</button>
-      <span id="share-done" class="share-done" role="status"></span>
-      <button type="button" id="share-close">閉じる</button>
-    </div>
-  </div>
+  <a class="header-link" href="about.html">このサイトについて</a>
 </header>
 
 <main>
@@ -104,6 +78,31 @@
 
   <!-- 地図 -->
   <div id="map" role="region" aria-label="ため池位置図"></div>
+
+  <!--
+    共有：ポップアップの「このため池を共有」で開く。そのため池と、いまの市町・防災重点の絞り込みを
+    開けるリンクと要約文を作り、コピーする。画面に固定して出す（style.css）。
+    地図のすぐ後ろに置く：Tab でパネルの外へ出たとき、次は地図の下の出典へ進む（パネルは閉じる）。
+    外部への送信はしない（コピーは利用者がボタンを押したときだけ）。
+  -->
+  <div id="share-panel" class="share-panel" role="dialog" aria-labelledby="share-title" aria-describedby="share-note" hidden>
+    <!-- 題：地図の位置や拡大の具合は共有しないため「リンクで共有」。tabindex="-1"：指やマウスで開いたときのフォーカスの置き場所 -->
+    <h2 id="share-title" class="share-title" tabindex="-1">リンクで共有</h2>
+    <!-- 説明文の先頭には、app.js がため池名と所在地を入れる -->
+    <p id="share-note" class="share-note">このため池と、いまの市町・防災重点の絞り込みを、このリンクで開けます。</p>
+    <label for="share-url">共有リンク</label>
+    <div class="share-row">
+      <input type="text" id="share-url" readonly autocomplete="off" spellcheck="false">
+      <button type="button" id="share-copy-url" class="share-primary">リンクをコピー</button>
+    </div>
+    <label for="share-text">要約文（メールなどに貼り付けられます）</label>
+    <textarea id="share-text" rows="9" readonly spellcheck="false"></textarea>
+    <div class="share-row share-actions">
+      <button type="button" id="share-copy-text">要約文をコピー</button>
+      <span id="share-done" class="share-done" role="status"></span>
+      <button type="button" id="share-close">閉じる</button>
+    </div>
+  </div>
 
   <!-- 背景地図を読み込めなかったときの案内 -->
   <p id="map-message" class="map-message" role="status" hidden></p>

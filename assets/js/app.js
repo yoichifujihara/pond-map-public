@@ -166,10 +166,12 @@
      （地図の丸を押して開いたときは null） */
   var returnFocusTo = null;
 
-  /* 共有リンクに入れるため池（いま開いているポップアップの先頭のため池。閉じたら null） */
-  var currentShareEntry = null;
-  /* そのポップアップに並べたため池の数（要約文の「同じ地点にほか N か所」に使う） */
-  var currentShareCount = 0;
+  /* 共有パネルを開いたときの値（ポップアップを閉じても、パネルの中身は変わらない）
+     shareEntry：共有するため池 / shareCount：そのポップアップに並べたため池の数（要約文の「同じ地点：ほか N か所」）/
+     shareOpener：パネルを開いたポップアップの「このため池を共有」ボタン（閉じたらここへフォーカスを戻す） */
+  var shareEntry = null;
+  var shareCount = 0;
+  var shareOpener = null;
   /* データの時点（JSON の as_of が YYYY-MM-DD のときだけ「2026年3月31日」の形で入れる） */
   var dataAsOf = '';
 
@@ -185,14 +187,12 @@
   var elResultList = document.getElementById('result-list');
   var elResultsHeading = document.getElementById('results-heading');
   var elDataSource = document.getElementById('data-source');
-  var elShareButton = document.getElementById('share-button');
   var elSharePanel = document.getElementById('share-panel');
   var elShareUrl = document.getElementById('share-url');
   var elShareText = document.getElementById('share-text');
   var elShareDone = document.getElementById('share-done');
   var elShareTitle = document.getElementById('share-title');
   var elShareNote = document.getElementById('share-note');
-  var elHeader = document.querySelector('.site-header');
 
 
   /* ==========================================================
@@ -329,8 +329,10 @@
   }
 
   /* ため池1か所分の情報
-     並び：ため池名 → よみがな → 区分（凡例と同じ色の丸＋文字）→ コード・市町・所在地 → 諸元 */
-  function buildPondItem(entry) {
+     並び：ため池名 → よみがな → 区分（凡例と同じ色の丸＋文字）→ 「このため池を共有」→ コード・市町・所在地 → 諸元
+     （共有のボタンは名前のすぐ下に置く：横向きの低い画面でも送らずに見え、複数並ぶときもどのため池のボタンか分かるように）
+     count：そのポップアップに並べたため池の数 */
+  function buildPondItem(entry, count) {
     var rec = entry.rec;
     var item = document.createElement('div');
     item.className = 'pond-item';
@@ -358,6 +360,28 @@
     type.appendChild(mark);
     type.appendChild(document.createTextNode(entry.juten ? CONFIG.jutenLabel : CONFIG.otherLabel));
     item.appendChild(type);
+
+    /* 共有：ため池ごとに置く（同じ地点に複数あっても、そのため池を共有できるように）。
+       読み上げの名前にはため池名を添える（同じ名前のボタンが並ばないように。見える文字も含む） */
+    var share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'pond-share';
+    share.textContent = 'このため池を共有';
+    share.setAttribute('aria-label', 'このため池を共有（' + displayText(rec.name) + '）');
+    share.setAttribute('aria-controls', 'share-panel');
+    share.setAttribute('aria-expanded', 'false');
+    share.addEventListener('click', function (event) {
+      /* document の「パネルの外を押したら閉じる」に当たらないように */
+      event.stopPropagation();
+      /* 開いているときにもう一度押したら閉じる */
+      if (!elSharePanel.hidden && shareOpener === share) {
+        setShareOpen(false, false);
+        return;
+      }
+      /* event.detail === 0：キーボード（Enter・スペース）で押されたとき */
+      openShareFor(entry, count, share, event.detail === 0);
+    });
+    item.appendChild(share);
 
     var dl = document.createElement('dl');
     appendRow(dl, 'ため池コード', displayText(rec.code));
@@ -394,10 +418,6 @@
     }
     selectedEntry = null;
 
-    /* 共有リンクには、先頭に表示するため池を入れる */
-    currentShareEntry = list[0];
-    currentShareCount = list.length;
-
     var box = document.createElement('div');
     box.className = 'pond-popup';
 
@@ -409,7 +429,7 @@
     }
 
     for (var j = 0; j < list.length; j++) {
-      box.appendChild(buildPondItem(list[j]));
+      box.appendChild(buildPondItem(list[j], list.length));
     }
 
     box.appendChild(buildExternalLinks(point.lat, point.lon));
@@ -459,8 +479,6 @@
     /* 一覧や検索から開いたポップアップを閉じたら、開いた元へフォーカスを戻す
        （フォーカスがポップアップの中にあったときだけ） */
     map.on('popupclose', function (e) {
-      currentShareEntry = null;
-      currentShareCount = 0;
       var active = document.activeElement;
       var inPopup = !active || active === document.body || e.popup.getElement().contains(active);
       if (returnFocusTo && inPopup && document.body.contains(returnFocusTo)) {
@@ -734,14 +752,10 @@
     var from = fromButton ||
       ((active === elNameInput || active === elSearchButton) ? elSearchButton : null);
     /* 地図の一部が画面の外にあるとき（検索結果の一覧で押し下げられたとき、
-       スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし）。
-       ヘッダーを画面の上に固定しているとき（スマートフォンの縦向き）は、地図の上がヘッダーに隠れないよう、
-       ヘッダーのすぐ下へ送る */
+       スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし） */
     var rect = map.getContainer().getBoundingClientRect();
-    var cover = (window.getComputedStyle(elHeader).position === 'sticky') ?
-      elHeader.getBoundingClientRect().bottom : 0;
-    if (rect.top < cover || rect.bottom > window.innerHeight) {
-      window.scrollBy(0, rect.top - cover);
+    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+      map.getContainer().scrollIntoView({ block: 'start' });
     }
     map.setView([entry.rec.lat, entry.rec.lon], CONFIG.focusZoom, { animate: false });
     map.closePopup();
@@ -863,7 +877,8 @@
 
   /* ==========================================================
      9. 共有（リンクと要約文のコピー）
-     ・共有するのは、選んでいるため池（ため池コード）・市町・防災重点の絞り込みだけ
+     ・入口は、ポップアップのため池ごとの「このため池を共有」だけ
+     ・共有するのは、そのため池（ため池コード）・市町・防災重点の絞り込みだけ
      ・外部へは何も送らない。クリップボードへは、ボタンを押したときだけ書き込む
      ・共有リンクの値（code・city・type）は、開いたときに形を確かめ、
        読み込み済みのデータから選ぶことにだけ使う（applyShareParams）
@@ -872,7 +887,7 @@
   /* 共有する状態を [名前, 値] の並びで返す（順番は固定） */
   function shareParams() {
     var out = [];
-    if (currentShareEntry) { out.push(['code', String(currentShareEntry.rec.code)]); }
+    if (shareEntry) { out.push(['code', String(shareEntry.rec.code)]); }
     if (elCitySelect.value !== '') { out.push(['city', elCitySelect.value]); }
     if (elTypeJuten.checked) { out.push(['type', 'juten']); }
     return out;
@@ -891,12 +906,12 @@
 
   function buildShareText() {
     var lines = ['【石川県 ため池マップ】'];
-    var e = currentShareEntry;
+    var e = shareEntry;
     if (e) {
       var where = (displayText(e.rec.city) + ' ' + displayText(e.rec.addr)).trim();
       lines.push('ため池：' + displayText(e.rec.name) + '（' + where + '）');
-      if (currentShareCount > 1) {
-        lines.push('同じ地点：ほか ' + (currentShareCount - 1) + ' か所');
+      if (shareCount > 1) {
+        lines.push('同じ地点：ほか ' + (shareCount - 1) + ' か所');
       }
       lines.push('ため池コード：' + displayText(e.rec.code));
       lines.push('区分：' + (e.juten ? CONFIG.jutenLabel : CONFIG.otherLabel));
@@ -913,31 +928,49 @@
     return lines.join('\n');
   }
 
-  /* 欄の中身は value / textContent で入れる（HTML にしない） */
+  /* 欄の中身は value / textContent で入れる（HTML にしない）。
+     説明文には、どのため池かを名前と所在地で示す（パネルがポップアップから離れていても分かるように） */
   function renderSharePanel() {
-    elShareNote.textContent = currentShareEntry ?
-      '選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。' :
-      'ため池を選んでいません。地図の丸を押してから共有すると、そのため池を開くリンクになります。';
+    if (shareEntry) {
+      var where = (displayText(shareEntry.rec.city) + ' ' + displayText(shareEntry.rec.addr)).trim();
+      elShareNote.textContent = displayText(shareEntry.rec.name) + '（' + where +
+        '）と、いまの市町・防災重点の絞り込みを、このリンクで開けます。';
+    }
     elShareUrl.value = buildShareUrl();
     elShareText.value = buildShareText();
   }
 
+  /* ポップアップの「このため池を共有」から開く。
+     entry：共有するため池 / count：そのポップアップのため池の数 / opener：押したボタン */
+  function openShareFor(entry, count, opener, fromKeyboard) {
+    if (shareOpener && shareOpener !== opener) {
+      shareOpener.setAttribute('aria-expanded', 'false');
+    }
+    shareEntry = entry;
+    shareCount = count;
+    shareOpener = opener;
+    setShareOpen(true, false, fromKeyboard);
+  }
+
   /* fromKeyboard：キーボードで開いたとき true。リンクの欄へ移して選ぶ。
-     指やマウスで開いたときは見出しへ移す（入力欄に枠や選択の印が出ないように） */
+     指やマウスで開いたときは見出しへ移す（入力欄に枠や選択の印が出ないように）。
+     returnFocus：閉じたら、開いたボタンへフォーカスを戻す（ボタンがまだ画面にあるときだけ） */
   function setShareOpen(open, returnFocus, fromKeyboard) {
     if (open) {
       setShareDone('', false);
       renderSharePanel();
     }
     elSharePanel.hidden = !open;
-    elShareButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (shareOpener) {
+      shareOpener.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
     if (open && fromKeyboard) {
       elShareUrl.focus();
       elShareUrl.select();
     } else if (open) {
       elShareTitle.focus({ preventScroll: true });
-    } else if (returnFocus) {
-      elShareButton.focus();
+    } else if (returnFocus && shareOpener && document.body.contains(shareOpener)) {
+      shareOpener.focus({ preventScroll: true });
     }
   }
 
@@ -976,19 +1009,14 @@
   }
 
   function setupShare() {
-    elShareButton.addEventListener('click', function (event) {
-      event.stopPropagation();
-      /* event.detail === 0：キーボード（Enter・スペース）で押されたとき */
-      setShareOpen(elSharePanel.hidden, false, event.detail === 0);
-    });
     elSharePanel.addEventListener('click', function (event) {
       event.stopPropagation();
     });
-    /* フォーカスがパネルと「共有」ボタンの外へ出たら閉じる
+    /* フォーカスがパネルと、開いたボタンの外へ出たら閉じる
        （Tab で外へ出たとき、パネルの下に隠れた所にフォーカスが残らないように） */
     elSharePanel.addEventListener('focusout', function (event) {
       var to = event.relatedTarget;
-      if (to && !elSharePanel.contains(to) && to !== elShareButton) {
+      if (to && !elSharePanel.contains(to) && to !== shareOpener) {
         setShareOpen(false, false);
       }
     });

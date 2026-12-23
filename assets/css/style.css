@@ -55,43 +55,20 @@ body {
   margin: 0;
 }
 
-/* ヘッダー右側の「共有」と「このサイトについて」 */
-.site-header {
-  position: relative;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0 12px;
-}
-
-.share-button {
-  min-width: 44px;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid #14395e;
-  border-radius: 3px;
-  background: #ffffff;
-  color: #14395e;
-  font-family: inherit;
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-.share-button[aria-expanded="true"] {
-  background: #14395e;
-  color: #ffffff;
-}
-
-/* 共有パネル：ヘッダーの右下に重ねて出す（地図の操作ボタンより上） */
+/* 共有パネル（ポップアップの「このため池を共有」で開く）。
+   画面に固定して出す：ページのどこを見ていても画面の中に出るように。
+   z-index は地図の拡大・縮小ボタン（1000）とポップアップより上。
+   1列の画面では画面の上に、幅いっぱい（最大 420px・中央）で出す */
 .share-panel {
-  position: absolute;
-  top: 100%;
+  position: fixed;
+  top: 8px;
+  left: 8px;
   right: 8px;
   z-index: 1100;
-  width: 360px;
-  max-width: calc(100vw - 16px);
+  max-width: 420px;
+  max-height: calc(100vh - 16px);
+  margin: 0 auto;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 12px 14px;
   border: 1px solid #c9d0d6;
@@ -206,7 +183,6 @@ body {
   color: #a6301c;
 }
 
-.share-button:focus-visible,
 .share-panel button:focus-visible,
 .share-panel input:focus-visible,
 .share-panel textarea:focus-visible {
@@ -668,6 +644,63 @@ main {
   outline-offset: 1px;
 }
 
+/* 「このため池を共有」（区分の行の下。共有パネルを開く。外部地図のリンクと区別するため、濃い青の枠）。
+   開いている間は濃い青で塗る（離れた所に出るパネルと、どのボタンから開いたかを結びつける目印） */
+
+.pond-popup .pond-share {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border: 1px solid #14395e;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #14395e;
+  font-family: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.pond-popup .pond-share:hover {
+  background: #eef2f6;
+}
+
+.pond-popup .pond-share[aria-expanded="true"] {
+  background: #14395e;
+  color: #ffffff;
+}
+
+.pond-popup .pond-share:focus-visible {
+  outline: 3px solid #b35c00;
+  outline-offset: 1px;
+}
+
+/* 高さの低い画面（iPhone SE など）では、ポップアップの中を少し詰める。
+   1か所だけのポップアップが、中を送らずに外部地図のボタンまで見えるように */
+@media screen and (max-height: 700px) {
+  .pond-popup .pond-type {
+    margin-bottom: 4px;
+  }
+
+  .pond-popup dl {
+    row-gap: 0;
+  }
+
+  .pond-popup .pond-share {
+    margin-bottom: 6px;
+  }
+
+  .pond-popup .pond-links {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .pond-popup .pond-links-label {
+    margin-bottom: 2px;
+  }
+}
+
 /* ---------- 地図の下の案内（index.html） ---------- */
 
 .map-footer {
@@ -941,50 +974,18 @@ main {
   }
 }
 
-/* スマートフォンの縦向きでは、ヘッダーを画面の上に固定する（地図へ送ったあとも「共有」を押せるように）。
-   z-index は地図の拡大・縮小ボタン（1000）より上。地図へ送るときは、app.js が地図の上をヘッダーのすぐ下に合わせる。
-   横向き・タブレット・PC では固定しない（画面が低い、または操作欄と地図が並んでいるため） */
-@media screen and (max-width: 600px) and (orientation: portrait) {
-  .map-page .site-header {
-    position: sticky;
-    top: 0;
-    z-index: 1200;
-  }
-}
-
 /* 幅 400px 以下では、ヘッダーを1行に収める */
 @media screen and (max-width: 400px) {
   .site-header {
     flex-wrap: nowrap;
     gap: 0 8px;
-    padding: 0 8px;
+    padding: 0 10px;
   }
 
   .site-header h1,
   .site-header .site-name {
     margin: 4px 0;
     font-size: 1.125rem;
-  }
-
-  /* 「共有」と「このサイトについて」も1行に収める */
-  .map-page .site-header h1 {
-    font-size: 1rem;
-    white-space: nowrap;
-  }
-
-  /* 「共有」と「このサイトについて」の間は 10px（押し間違えにくいように） */
-  .header-actions {
-    gap: 0 10px;
-  }
-
-  .share-button {
-    padding: 0 8px;
-    font-size: 0.875rem;
-  }
-
-  .map-page .site-header .header-link {
-    font-size: 0.875rem;
-    white-space: nowrap;
   }
 }
 
@@ -1076,11 +1077,14 @@ main {
   .map-page .map-message { grid-row: 5; }
   .map-page .map-footer { grid-row: 7; }
 
-  /* 共有パネルは左の操作欄の上に出す（地図のポップアップや拡大・縮小ボタンに重ならないように） */
+  /* 共有パネルは、ヘッダーのすぐ下の、左の操作欄の上に出す（地図のポップアップや拡大・縮小ボタンに重ならないように） */
   .map-page .share-panel {
+    top: 64px;
     left: 16px;
     right: auto;
     width: 350px;
+    max-height: calc(100vh - 72px);
+    margin: 0;
   }
 
   .map-page #map {
