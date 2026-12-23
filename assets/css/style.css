@@ -55,6 +55,140 @@ body {
   margin: 0;
 }
 
+/* ヘッダー右側の「共有」と「このサイトについて」 */
+.site-header {
+  position: relative;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.share-button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #14395e;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #14395e;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.share-button[aria-expanded="true"] {
+  background: #14395e;
+  color: #ffffff;
+}
+
+/* 共有パネル：ヘッダーの右下に重ねて出す（地図の操作ボタンより上） */
+.share-panel {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  z-index: 1100;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #c9d0d6;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  font-size: 0.9375rem;
+}
+
+.share-panel[hidden] {
+  display: none;
+}
+
+.share-panel .share-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: #14395e;
+}
+
+.share-panel .share-note {
+  margin: 0 0 8px;
+  color: #444444;
+}
+
+.share-panel label {
+  display: block;
+  margin-top: 6px;
+  color: #444444;
+}
+
+.share-panel .share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.share-panel input,
+.share-panel textarea {
+  box-sizing: border-box;
+  border: 1px solid #767676;
+  border-radius: 3px;
+  background: #f7f8f9;
+  color: #222222;
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.share-panel input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+}
+
+.share-panel textarea {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  padding: 6px 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.share-panel button {
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #767676;
+  border-radius: 3px;
+  background: #eeeeee;
+  color: #222222;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.share-panel .share-primary {
+  border-color: #14395e;
+  background: #14395e;
+  color: #ffffff;
+}
+
+.share-panel .share-done {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #1b5e20;
+}
+
+.share-button:focus-visible,
+.share-panel button:focus-visible,
+.share-panel input:focus-visible,
+.share-panel textarea:focus-visible {
+  outline: 3px solid #b35c00;
+  outline-offset: 1px;
+}
+
 /* ヘッダー右側の「このサイトについて」 */
 .site-header .header-link {
   display: inline-flex;
@@ -787,13 +921,33 @@ main {
   .site-header {
     flex-wrap: nowrap;
     gap: 0 8px;
-    padding: 0 10px;
+    padding: 0 8px;
   }
 
   .site-header h1,
   .site-header .site-name {
     margin: 4px 0;
     font-size: 1.125rem;
+  }
+
+  /* 「共有」と「このサイトについて」も1行に収める */
+  .map-page .site-header h1 {
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .header-actions {
+    gap: 0 6px;
+  }
+
+  .share-button {
+    padding: 0 8px;
+    font-size: 0.875rem;
+  }
+
+  .map-page .site-header .header-link {
+    font-size: 0.875rem;
+    white-space: nowrap;
   }
 }
 
@@ -814,6 +968,19 @@ main {
   #map {
     height: 70vh;
     min-height: 220px;
+  }
+
+  /* 共有パネルも低くして、画面の高さに収める */
+  .share-panel {
+    padding: 8px 12px;
+  }
+
+  .share-panel .share-note {
+    display: none;
+  }
+
+  .share-panel textarea {
+    height: 5.2em;
   }
 
   .site-header {

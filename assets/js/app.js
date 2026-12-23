@@ -166,6 +166,9 @@
      （地図の丸を押して開いたときは null） */
   var returnFocusTo = null;
 
+  /* 共有リンクに入れるため池（いま開いているポップアップの先頭のため池。閉じたら null） */
+  var currentShareEntry = null;
+
   var elCitySelect = document.getElementById('city-select');
   var elNameInput = document.getElementById('name-input');
   var elTypeAll = document.getElementById('type-all');
@@ -178,6 +181,11 @@
   var elResultList = document.getElementById('result-list');
   var elResultsHeading = document.getElementById('results-heading');
   var elDataSource = document.getElementById('data-source');
+  var elShareButton = document.getElementById('share-button');
+  var elSharePanel = document.getElementById('share-panel');
+  var elShareUrl = document.getElementById('share-url');
+  var elShareText = document.getElementById('share-text');
+  var elShareDone = document.getElementById('share-done');
 
 
   /* ==========================================================
@@ -379,6 +387,9 @@
     }
     selectedEntry = null;
 
+    /* 共有リンクには、先頭に表示するため池を入れる */
+    currentShareEntry = list[0];
+
     var box = document.createElement('div');
     box.className = 'pond-popup';
 
@@ -440,6 +451,7 @@
     /* 一覧や検索から開いたポップアップを閉じたら、開いた元へフォーカスを戻す
        （フォーカスがポップアップの中にあったときだけ） */
     map.on('popupclose', function (e) {
+      currentShareEntry = null;
       var active = document.activeElement;
       var inPopup = !active || active === document.body || e.popup.getElement().contains(active);
       if (returnFocusTo && inPopup && document.body.contains(returnFocusTo)) {
@@ -830,7 +842,166 @@
 
 
   /* ==========================================================
-     9. 起動
+     9. 共有（リンクと要約文のコピー）
+     ・共有するのは、選んでいるため池（ため池コード）・市町・防災重点の絞り込みだけ
+     ・外部へは何も送らない。クリップボードへは、ボタンを押したときだけ書き込む
+     ・共有リンクの値（code・city・type）は、開いたときに形を確かめ、
+       読み込み済みのデータから選ぶことにだけ使う（applyShareParams）
+     ========================================================== */
+
+  /* 共有する状態を [名前, 値] の並びで返す（順番は固定） */
+  function shareParams() {
+    var out = [];
+    if (currentShareEntry) { out.push(['code', String(currentShareEntry.rec.code)]); }
+    if (elCitySelect.value !== '') { out.push(['city', elCitySelect.value]); }
+    if (elTypeJuten.checked) { out.push(['type', 'juten']); }
+    return out;
+  }
+
+  function buildShareUrl() {
+    var params = shareParams();
+    var qs = [];
+    for (var i = 0; i < params.length; i++) {
+      qs.push(params[i][0] + '=' + encodeURIComponent(params[i][1]));
+    }
+    /* いま開いているページの場所（? と # より前）に付ける。県のサーバでもそのまま使える */
+    var base = location.href.split(/[?#]/)[0];
+    return base + (qs.length ? '?' + qs.join('&') : '');
+  }
+
+  function buildShareText() {
+    var lines = ['【石川県 ため池マップ】'];
+    var e = currentShareEntry;
+    if (e) {
+      var where = (displayText(e.rec.city) + ' ' + displayText(e.rec.addr)).trim();
+      lines.push('ため池：' + displayText(e.rec.name) + '（' + where + '）');
+      lines.push('ため池コード：' + displayText(e.rec.code));
+      lines.push('区分：' + (e.juten ? CONFIG.jutenLabel : CONFIG.otherLabel));
+    }
+    var cond = [];
+    if (elCitySelect.value !== '') { cond.push(elCitySelect.value); }
+    if (elTypeJuten.checked) { cond.push('防災重点ため池のみ'); }
+    if (cond.length) { lines.push('表示：' + cond.join('・')); }
+    var d = new Date();
+    var z = function (n) { return (n < 10 ? '0' : '') + n; };
+    lines.push('作成：' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()));
+    lines.push(buildShareUrl());
+    return lines.join('\n');
+  }
+
+  /* 欄の中身は value で入れる（HTML にしない） */
+  function renderSharePanel() {
+    elShareUrl.value = buildShareUrl();
+    elShareText.value = buildShareText();
+  }
+
+  function setShareOpen(open, returnFocus) {
+    if (open) {
+      elShareDone.textContent = '';
+      renderSharePanel();
+    }
+    elSharePanel.hidden = !open;
+    elShareButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      elShareUrl.focus();
+      elShareUrl.select();
+    } else if (returnFocus) {
+      elShareButton.focus();
+    }
+  }
+
+  var shareDoneTimer = 0;
+  function copyShare(el, label) {
+    var done = function (ok) {
+      elShareDone.textContent = ok ? label + 'をコピーしました。'
+        : 'コピーできませんでした。欄を選んでコピーしてください。';
+      clearTimeout(shareDoneTimer);
+      shareDoneTimer = setTimeout(function () { elShareDone.textContent = ''; }, 2500);
+    };
+    var fallback = function () {
+      el.focus();
+      el.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      done(ok);
+    };
+    renderSharePanel();  /* コピーの直前の状態で作り直す */
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(el.value).then(function () { done(true); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function setupShare() {
+    elShareButton.addEventListener('click', function (event) {
+      event.stopPropagation();
+      setShareOpen(elSharePanel.hidden, false);
+    });
+    elSharePanel.addEventListener('click', function (event) {
+      event.stopPropagation();
+    });
+    document.getElementById('share-copy-url').addEventListener('click', function () {
+      copyShare(elShareUrl, 'リンク');
+    });
+    document.getElementById('share-copy-text').addEventListener('click', function () {
+      copyShare(elShareText, '要約文');
+    });
+    document.getElementById('share-close').addEventListener('click', function () {
+      setShareOpen(false, true);
+    });
+    /* パネルの外を押したら閉じる */
+    document.addEventListener('click', function () {
+      if (!elSharePanel.hidden) { setShareOpen(false, false); }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !elSharePanel.hidden) {
+        setShareOpen(false, true);
+      }
+    });
+  }
+
+  /* 共有リンクで開いたときに、絞り込みとため池を元に戻す（起動時に1回だけ）。
+     値は形を確かめ、データにあるものだけを使う。合わない値は黙って無視する */
+  function applyShareParams() {
+    if (typeof URLSearchParams !== 'function' || location.search === '') { return; }
+    var q = new URLSearchParams(location.search);
+    var changed = false;
+
+    var city = q.get('city');
+    if (city) {
+      for (var i = 0; i < elCitySelect.options.length; i++) {
+        if (elCitySelect.options[i].value !== '' && elCitySelect.options[i].value === city) {
+          elCitySelect.value = city;
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (q.get('type') === 'juten') {
+      elTypeJuten.checked = true;
+      changed = true;
+    }
+    if (changed) {
+      applyFilter(true);
+    }
+
+    var code = q.get('code');
+    if (code && /^\d{9}$/.test(code)) {
+      for (var j = 0; j < entries.length; j++) {
+        if (String(entries[j].rec.code) === code) {
+          if (matchesFilter(entries[j])) {
+            focusEntry(entries[j]);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+
+  /* ==========================================================
+     10. 起動
      ========================================================== */
 
   function start(json) {
@@ -870,6 +1041,9 @@
       setStatus(elStatus.textContent +
         '（位置情報が正しくない ' + skipped + ' 件は表示していません）', false);
     }
+
+    setupShare();
+    applyShareParams();
   }
 
   function fail(message) {

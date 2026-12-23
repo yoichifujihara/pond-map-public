@@ -22,7 +22,31 @@
 
 <header class="site-header">
   <h1>石川県 ため池マップ</h1>
-  <a class="header-link" href="about.html">このサイトについて</a>
+  <div class="header-actions">
+    <button type="button" id="share-button" class="share-button" aria-expanded="false" aria-controls="share-panel">共有</button>
+    <a class="header-link" href="about.html">このサイトについて</a>
+  </div>
+
+  <!--
+    共有：いま選んでいるため池と、市町・防災重点の絞り込みを開けるリンクと要約文を作り、コピーする。
+    外部への送信はしない（コピーは利用者がボタンを押したときだけ）。
+  -->
+  <div id="share-panel" class="share-panel" role="dialog" aria-labelledby="share-title" hidden>
+    <h2 id="share-title" class="share-title">この画面を共有</h2>
+    <p class="share-note">選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。</p>
+    <label for="share-url">共有リンク</label>
+    <div class="share-row">
+      <input type="text" id="share-url" readonly autocomplete="off" spellcheck="false">
+      <button type="button" id="share-copy-url" class="share-primary">リンクをコピー</button>
+    </div>
+    <label for="share-text">要約文</label>
+    <textarea id="share-text" rows="5" readonly spellcheck="false"></textarea>
+    <div class="share-row">
+      <button type="button" id="share-copy-text">要約文をコピー</button>
+      <span id="share-done" class="share-done" role="status"></span>
+      <button type="button" id="share-close">閉じる</button>
+    </div>
+  </div>
 </header>
 
 <main>
