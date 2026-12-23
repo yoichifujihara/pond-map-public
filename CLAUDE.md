@@ -408,7 +408,7 @@ ishikawa-tameike-map-public/
 ├─ CLAUDE.md
 ├─ index.html
 ├─ about.html   （このサイトについて。JavaScript なしの静的ページ）
-├─ README.txt
+├─ README.md
 ├─ SECURITY.md
 ├─ LICENSE      （このサイトのプログラムの利用条件。MIT-0）
 ├─ data/
@@ -429,9 +429,11 @@ ishikawa-tameike-map-public/
 
 ---
 
-## 15. README.txt
+## 15. README.md
 
-README.txtは県担当者が読むものとする。
+README.mdは県担当者が読むものとする。
+
+Markdown で書く（GitHub で見出しや表が見えるように）。メモ帳で開いても読めるよう、HTML タグは使わない。
 
 技術者でなくても理解できる文章とする。
 
