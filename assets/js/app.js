@@ -168,6 +168,10 @@
 
   /* 共有リンクに入れるため池（いま開いているポップアップの先頭のため池。閉じたら null） */
   var currentShareEntry = null;
+  /* そのポップアップに並べたため池の数（要約文の「同じ地点にほか N か所」に使う） */
+  var currentShareCount = 0;
+  /* データの時点（JSON の as_of が YYYY-MM-DD のときだけ「2026年3月31日」の形で入れる） */
+  var dataAsOf = '';
 
   var elCitySelect = document.getElementById('city-select');
   var elNameInput = document.getElementById('name-input');
@@ -186,6 +190,9 @@
   var elShareUrl = document.getElementById('share-url');
   var elShareText = document.getElementById('share-text');
   var elShareDone = document.getElementById('share-done');
+  var elShareTitle = document.getElementById('share-title');
+  var elShareNote = document.getElementById('share-note');
+  var elHeader = document.querySelector('.site-header');
 
 
   /* ==========================================================
@@ -389,6 +396,7 @@
 
     /* 共有リンクには、先頭に表示するため池を入れる */
     currentShareEntry = list[0];
+    currentShareCount = list.length;
 
     var box = document.createElement('div');
     box.className = 'pond-popup';
@@ -452,6 +460,7 @@
        （フォーカスがポップアップの中にあったときだけ） */
     map.on('popupclose', function (e) {
       currentShareEntry = null;
+      currentShareCount = 0;
       var active = document.activeElement;
       var inPopup = !active || active === document.body || e.popup.getElement().contains(active);
       if (returnFocusTo && inPopup && document.body.contains(returnFocusTo)) {
@@ -502,6 +511,11 @@
 
   /* データの出典を表示する（JSONに文字列があれば置き換える） */
   function showDataSource(json) {
+    /* データの時点（要約文に入れる）。形が YYYY-MM-DD のときだけ使う */
+    var m = (json && typeof json.as_of === 'string') ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(json.as_of) : null;
+    if (m) {
+      dataAsOf = Number(m[1]) + '年' + Number(m[2]) + '月' + Number(m[3]) + '日';
+    }
     if (!elDataSource || !json || typeof json.source !== 'string') { return; }
     var s = json.source.trim();
     if (s !== '' && s.length <= 200) {
@@ -641,11 +655,13 @@
     return latlngs.length > 0 ? L.latLngBounds(latlngs) : null;
   }
 
-  /* 表示範囲に合わせる。このときだけ 0.25 段刻みにし、終わったら 1 段刻みに戻す */
+  /* 表示範囲に合わせる。このときだけ 0.25 段刻みにし、終わったら 1 段刻みに戻す。
+     animate:false：アニメーションをしない。直後に1か所へ移動するとき（共有リンクで開いたとき・
+     1件だけ当たる検索）に、アニメーションの終わりで表示が範囲の方へ戻されないようにするため */
   function fitTo(bounds, maxZoom) {
     if (!bounds) { return; }
     map.options.zoomSnap = CONFIG.zoomSnap;
-    map.fitBounds(bounds, { padding: [24, 24], maxZoom: maxZoom });
+    map.fitBounds(bounds, { padding: [24, 24], maxZoom: maxZoom, animate: false });
     map.options.zoomSnap = 1;
   }
 
@@ -718,10 +734,14 @@
     var from = fromButton ||
       ((active === elNameInput || active === elSearchButton) ? elSearchButton : null);
     /* 地図の一部が画面の外にあるとき（検索結果の一覧で押し下げられたとき、
-       スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし） */
+       スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし）。
+       ヘッダーを画面の上に固定しているとき（スマートフォンの縦向き）は、地図の上がヘッダーに隠れないよう、
+       ヘッダーのすぐ下へ送る */
     var rect = map.getContainer().getBoundingClientRect();
-    if (rect.top < 0 || rect.bottom > window.innerHeight) {
-      map.getContainer().scrollIntoView({ block: 'start' });
+    var cover = (window.getComputedStyle(elHeader).position === 'sticky') ?
+      elHeader.getBoundingClientRect().bottom : 0;
+    if (rect.top < cover || rect.bottom > window.innerHeight) {
+      window.scrollBy(0, rect.top - cover);
     }
     map.setView([entry.rec.lat, entry.rec.lon], CONFIG.focusZoom, { animate: false });
     map.closePopup();
@@ -875,6 +895,9 @@
     if (e) {
       var where = (displayText(e.rec.city) + ' ' + displayText(e.rec.addr)).trim();
       lines.push('ため池：' + displayText(e.rec.name) + '（' + where + '）');
+      if (currentShareCount > 1) {
+        lines.push('同じ地点：ほか ' + (currentShareCount - 1) + ' か所');
+      }
       lines.push('ため池コード：' + displayText(e.rec.code));
       lines.push('区分：' + (e.juten ? CONFIG.jutenLabel : CONFIG.otherLabel));
     }
@@ -882,6 +905,7 @@
     if (elCitySelect.value !== '') { cond.push(elCitySelect.value); }
     if (elTypeJuten.checked) { cond.push('防災重点ため池のみ'); }
     if (cond.length) { lines.push('表示：' + cond.join('・')); }
+    if (dataAsOf !== '') { lines.push('データ：' + dataAsOf + '時点'); }
     var d = new Date();
     var z = function (n) { return (n < 10 ? '0' : '') + n; };
     lines.push('作成：' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()));
@@ -889,34 +913,52 @@
     return lines.join('\n');
   }
 
-  /* 欄の中身は value で入れる（HTML にしない） */
+  /* 欄の中身は value / textContent で入れる（HTML にしない） */
   function renderSharePanel() {
+    elShareNote.textContent = currentShareEntry ?
+      '選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。' :
+      'ため池を選んでいません。地図の丸を押してから共有すると、そのため池を開くリンクになります。';
     elShareUrl.value = buildShareUrl();
     elShareText.value = buildShareText();
   }
 
-  function setShareOpen(open, returnFocus) {
+  /* fromKeyboard：キーボードで開いたとき true。リンクの欄へ移して選ぶ。
+     指やマウスで開いたときは見出しへ移す（入力欄に枠や選択の印が出ないように） */
+  function setShareOpen(open, returnFocus, fromKeyboard) {
     if (open) {
-      elShareDone.textContent = '';
+      setShareDone('', false);
       renderSharePanel();
     }
     elSharePanel.hidden = !open;
     elShareButton.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) {
+    if (open && fromKeyboard) {
       elShareUrl.focus();
       elShareUrl.select();
+    } else if (open) {
+      elShareTitle.focus({ preventScroll: true });
     } else if (returnFocus) {
       elShareButton.focus();
     }
   }
 
   var shareDoneTimer = 0;
+  function setShareDone(text, isError) {
+    clearTimeout(shareDoneTimer);
+    elShareDone.textContent = text;
+    elShareDone.classList.toggle('is-error', isError);
+  }
+
   function copyShare(el, label) {
+    /* 成功の案内は 2.5 秒で消す。失敗の案内は、読めるように消さない（赤の文字） */
     var done = function (ok) {
-      elShareDone.textContent = ok ? label + 'をコピーしました。'
-        : 'コピーできませんでした。欄を選んでコピーしてください。';
-      clearTimeout(shareDoneTimer);
-      shareDoneTimer = setTimeout(function () { elShareDone.textContent = ''; }, 2500);
+      if (ok) {
+        setShareDone(label + 'をコピーしました。', false);
+        shareDoneTimer = setTimeout(function () { setShareDone('', false); }, 2500);
+      } else {
+        setShareDone('コピーできませんでした。欄の文字を長押しして（パソコンでは Ctrl＋C で）コピーしてください。', true);
+        /* 低い画面（スマートフォンの横向き）で案内が画面の下に切れないように、見える所まで送る */
+        elShareDone.scrollIntoView({ block: 'nearest' });
+      }
     };
     var fallback = function () {
       el.focus();
@@ -936,10 +978,19 @@
   function setupShare() {
     elShareButton.addEventListener('click', function (event) {
       event.stopPropagation();
-      setShareOpen(elSharePanel.hidden, false);
+      /* event.detail === 0：キーボード（Enter・スペース）で押されたとき */
+      setShareOpen(elSharePanel.hidden, false, event.detail === 0);
     });
     elSharePanel.addEventListener('click', function (event) {
       event.stopPropagation();
+    });
+    /* フォーカスがパネルと「共有」ボタンの外へ出たら閉じる
+       （Tab で外へ出たとき、パネルの下に隠れた所にフォーカスが残らないように） */
+    elSharePanel.addEventListener('focusout', function (event) {
+      var to = event.relatedTarget;
+      if (to && !elSharePanel.contains(to) && to !== elShareButton) {
+        setShareOpen(false, false);
+      }
     });
     document.getElementById('share-copy-url').addEventListener('click', function () {
       copyShare(elShareUrl, 'リンク');
@@ -986,15 +1037,25 @@
       applyFilter(true);
     }
 
+    /* ため池コードは 9けたの数字のときだけ使う（それ以外は何も知らせずに無視する）。
+       開けないときは、件数の行の後ろに理由を添える（textContent なので値はそのまま文字として出る） */
     var code = q.get('code');
     if (code && /^\d{9}$/.test(code)) {
+      var found = null;
       for (var j = 0; j < entries.length; j++) {
         if (String(entries[j].rec.code) === code) {
-          if (matchesFilter(entries[j])) {
-            focusEntry(entries[j]);
-          }
+          found = entries[j];
           break;
         }
+      }
+      if (found && matchesFilter(found)) {
+        focusEntry(found);
+      } else if (found) {
+        setStatus(elStatus.textContent + '　共有リンクのため池（コード ' + code +
+          '）は、いまの絞り込みに合わないため表示していません。「クリア」を押すと、すべてのため池を表示します。', false);
+      } else {
+        setStatus(elStatus.textContent + '　共有リンクのため池コード ' + code +
+          ' は、いまのデータにありません。', false);
       }
     }
   }

@@ -111,6 +111,11 @@ body {
   color: #14395e;
 }
 
+/* 見出しは、指やマウスで開いたときのフォーカスの置き場所。押す所ではないので枠は出さない */
+.share-panel .share-title:focus {
+  outline: none;
+}
+
 .share-panel .share-note {
   margin: 0 0 8px;
   color: #444444;
@@ -175,10 +180,30 @@ body {
   color: #ffffff;
 }
 
+/* 下の行：「要約文をコピー」と「閉じる」。コピーの結果の案内は、その下に幅いっぱいで出す */
+.share-panel .share-actions {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.share-panel #share-close {
+  margin-left: auto;
+}
+
 .share-panel .share-done {
-  flex: 1 1 auto;
+  order: 3;
+  flex: 1 0 100%;
   min-width: 0;
   color: #1b5e20;
+}
+
+.share-panel .share-done:not(:empty) {
+  padding-top: 4px;
+}
+
+/* コピーできなかったとき（エラーの表示と同じ色） */
+.share-panel .share-done.is-error {
+  color: #a6301c;
 }
 
 .share-button:focus-visible,
@@ -916,6 +941,17 @@ main {
   }
 }
 
+/* スマートフォンの縦向きでは、ヘッダーを画面の上に固定する（地図へ送ったあとも「共有」を押せるように）。
+   z-index は地図の拡大・縮小ボタン（1000）より上。地図へ送るときは、app.js が地図の上をヘッダーのすぐ下に合わせる。
+   横向き・タブレット・PC では固定しない（画面が低い、または操作欄と地図が並んでいるため） */
+@media screen and (max-width: 600px) and (orientation: portrait) {
+  .map-page .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1200;
+  }
+}
+
 /* 幅 400px 以下では、ヘッダーを1行に収める */
 @media screen and (max-width: 400px) {
   .site-header {
@@ -936,8 +972,9 @@ main {
     white-space: nowrap;
   }
 
+  /* 「共有」と「このサイトについて」の間は 10px（押し間違えにくいように） */
   .header-actions {
-    gap: 0 6px;
+    gap: 0 10px;
   }
 
   .share-button {
@@ -1038,6 +1075,13 @@ main {
   .map-page .map-guide { grid-row: 4; }
   .map-page .map-message { grid-row: 5; }
   .map-page .map-footer { grid-row: 7; }
+
+  /* 共有パネルは左の操作欄の上に出す（地図のポップアップや拡大・縮小ボタンに重ならないように） */
+  .map-page .share-panel {
+    left: 16px;
+    right: auto;
+    width: 350px;
+  }
 
   .map-page #map {
     grid-column: 2;

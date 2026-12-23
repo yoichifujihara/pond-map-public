@@ -32,16 +32,18 @@
     外部への送信はしない（コピーは利用者がボタンを押したときだけ）。
   -->
   <div id="share-panel" class="share-panel" role="dialog" aria-labelledby="share-title" hidden>
-    <h2 id="share-title" class="share-title">この画面を共有</h2>
-    <p class="share-note">選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。</p>
+    <!-- 題：地図の位置や拡大の具合は共有しないため「リンクで共有」。tabindex="-1"：指やマウスで開いたときのフォーカスの置き場所 -->
+    <h2 id="share-title" class="share-title" tabindex="-1">リンクで共有</h2>
+    <!-- 説明文は、ため池を選んでいるかどうかで app.js が切り替える -->
+    <p id="share-note" class="share-note">選んでいるため池と、市町・防災重点の絞り込みを、このリンクで開けます。</p>
     <label for="share-url">共有リンク</label>
     <div class="share-row">
       <input type="text" id="share-url" readonly autocomplete="off" spellcheck="false">
       <button type="button" id="share-copy-url" class="share-primary">リンクをコピー</button>
     </div>
-    <label for="share-text">要約文</label>
-    <textarea id="share-text" rows="5" readonly spellcheck="false"></textarea>
-    <div class="share-row">
+    <label for="share-text">要約文（メールなどに貼り付けられます）</label>
+    <textarea id="share-text" rows="9" readonly spellcheck="false"></textarea>
+    <div class="share-row share-actions">
       <button type="button" id="share-copy-text">要約文をコピー</button>
       <span id="share-done" class="share-done" role="status"></span>
       <button type="button" id="share-close">閉じる</button>
