@@ -96,9 +96,10 @@ JSON から使用するのは**検証済みの `lat` / `lon` の数値のみ**�
 URL に含まれるのは数字・小数点・符号のみです。
 JSON 側の値でリンク先ドメインを差し替えることはできません。
 
-このほか `about.html`（このサイトについて）に、出典の説明として
-国土地理院（`maps.gsi.go.jp`）と Leaflet（`leafletjs.com`）の公式ページへの
-通常の `<a>` リンクが2つあります（`rel="noreferrer"`・`referrerpolicy="no-referrer"`）。
+このほか `about.html`（このサイトについて）に、出典・ライセンスの説明として
+国土地理院（`maps.gsi.go.jp`）、Leaflet（`leafletjs.com`）の公式ページ、
+このサイトのソースコードと利用条件（`github.com/yoichifujihara/pond-map-public`）への
+通常の `<a>` リンクが4つあります（`rel="noreferrer"`・`referrerpolicy="no-referrer"`）。
 これらもクリックしたときにだけ遷移し、ページを開いただけでは通信しません。
 
 同一オリジンで読み込むファイルは次のとおりです。

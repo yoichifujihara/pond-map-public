@@ -8,7 +8,7 @@
 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cyberjapandata.gsi.go.jp; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="石川県 ため池マップの目的、掲載しているデータの出典と時点、用語の説明、ご利用にあたっての注意、問い合わせ先をまとめたページです。">
+<meta name="description" content="石川県 ため池マップの目的、掲載しているデータの出典と時点、用語の説明、ご利用にあたっての注意、運営と問い合わせ、ソースコードとライセンスをまとめたページです。">
 <link rel="icon" href="data:,">
 <title>このサイトについて｜石川県 ため池マップ</title>
 <link rel="stylesheet" href="assets/css/style.css">
@@ -97,11 +97,15 @@
     <li>地図を表示するために、ブラウザが国土地理院の配信サーバから地図の画像を読み込みます。このとき、国土地理院には表示している範囲の地図の画像の要求と、閲覧者の IP アドレスが届きます（Web 上の地図に共通する仕組みです）。</li>
   </ul>
 
-  <h2 id="contact">問い合わせ先</h2>
-  <p>石川県 農業基盤課</p>
+  <h2 id="contact">運営・問い合わせ</h2>
+  <p>運営: 石川県立大学 生物資源環境学部 藤原洋一<br>
+  問い合わせ: yfuji[at]ishikawa-pu.ac.jp（[at] を @ に置き換えてください）</p>
 
-  <h2 id="software">使用しているソフトウェア</h2>
-  <p>地図の表示に <a href="https://leafletjs.com/" rel="noreferrer" referrerpolicy="no-referrer">Leaflet</a> 1.9.4（BSD 2-Clause License）を使用しています。サイト内に置いており、外部から読み込むことはありません。</p>
+  <h2 id="license">ソースコードとライセンス</h2>
+  <p>このサイトのプログラムは <a href="https://github.com/yoichifujihara/pond-map-public" rel="noreferrer" referrerpolicy="no-referrer">GitHub</a> で公開しています。自作の部分は <a href="https://github.com/yoichifujihara/pond-map-public/blob/main/LICENSE" rel="noreferrer" referrerpolicy="no-referrer">MIT No Attribution（MIT-0）ライセンス</a>です。どなたでも自由にダウンロードして、使ったり、直したり、配ったりできます。著作権表示も要りません。</p>
+  <p>使っていただいた場合は、次のように引用していただけるとありがたいです（お願いであり、条件ではありません）。</p>
+  <p class="cite">藤原洋一（2026）：石川県 ため池マップ，https://yoichifujihara.github.io/pond-map-public/</p>
+  <p>同梱しているライブラリ（地図の表示に使う <a href="https://leafletjs.com/" rel="noreferrer" referrerpolicy="no-referrer">Leaflet</a> 1.9.4 は BSD 2-Clause License。サイト内に置いており、外部から読み込むことはありません）と、背景地図・ため池のデータは、それぞれの提供元の条件に従います。</p>
 
 </main>
 

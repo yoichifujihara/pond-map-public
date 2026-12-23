@@ -446,23 +446,56 @@ main {
 /* ---------- 地図の下の案内（index.html） ---------- */
 
 .map-footer {
-  margin-top: 12px;
-  padding: 8px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0 16px;
+  margin-top: 8px;
+  padding: 0 12px;
   border: 1px solid #c9d0d6;
   border-radius: 3px;
   background: #f7f8f9;
   font-size: 0.9375rem;
 }
 
-.map-footer p {
-  margin: 2px 0;
+/* 出典：1行に収まらない部分は「…」で省き、押すと全文を折り返して表示する */
+.map-footer .source {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.map-footer a {
+.map-footer .source summary {
+  display: block;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 24px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.map-footer .source summary::-webkit-details-marker {
+  display: none;
+}
+
+.map-footer .source[open] summary {
+  white-space: normal;
+}
+
+.map-footer .source summary:focus {
+  outline: 3px solid #b35c00;
+  outline-offset: 1px;
+}
+
+.map-footer .about-link {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   min-height: 44px;
   color: #14395e;
+  white-space: nowrap;
 }
 
 /* ---------- このサイトについて（about.html） ---------- */
@@ -554,6 +587,13 @@ main {
   margin: 2px 0 0 1em;
 }
 
+.about-page .cite {
+  padding: 8px 12px;
+  border-left: 4px solid #c9d0d6;
+  background: #f7f8f9;
+  overflow-wrap: anywhere;
+}
+
 .about-page .note {
   padding: 4px 12px;
   border-left: 4px solid #c9d0d6;
@@ -597,6 +637,15 @@ main {
 
   .control-radio {
     margin-bottom: 8px;
+  }
+
+  /* 狭い画面では、出典がたたまれていることを「▸」で示す */
+  .map-footer .source summary::before {
+    content: "▸ ";
+  }
+
+  .map-footer .source[open] summary::before {
+    content: "▾ ";
   }
 
   .about-page {

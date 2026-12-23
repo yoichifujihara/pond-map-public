@@ -78,14 +78,16 @@
   <p id="map-message" class="map-message" role="status" hidden></p>
 
   <!--
-    地図の下の短い案内。
+    地図の下の短い案内（1行）。
     出典・用語・注意・問い合わせ先などの説明は about.html にまとめています。
     出典の文は、データ（JSON）の source の値に自動で置き換わります。
+    画面が狭くて1行に収まらないときは「…」で省き、押すと全文を表示します。
   -->
   <footer class="map-footer">
-    <p>出典：<span id="data-source">石川県 農業基盤課「ため池データベース」（令和8年3月31日時点）を表示用に加工</span></p>
-    <p>問い合わせ先：石川県 農業基盤課</p>
-    <p><a href="about.html" target="_blank" rel="noopener">このサイトについて（出典・用語・ご利用にあたっての注意・問い合わせ先）</a></p>
+    <details class="source">
+      <summary>出典：<span id="data-source">石川県 農業基盤課「ため池データベース」（令和8年3月31日時点）を表示用に加工</span></summary>
+    </details>
+    <a class="about-link" href="about.html" target="_blank" rel="noopener">このサイトについて</a>
   </footer>
 
 </main>

@@ -367,6 +367,7 @@ ishikawa-tameike-map-public/
 ├─ about.html   （このサイトについて。JavaScript なしの静的ページ）
 ├─ README.txt
 ├─ SECURITY.md
+├─ LICENSE      （このサイトのプログラムの利用条件。MIT-0）
 ├─ data/
 │  └─ ishikawa_ponds.json
 ├─ assets/
