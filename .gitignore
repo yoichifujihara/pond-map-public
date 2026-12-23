@@ -6,3 +6,7 @@ desktop.ini
 # エディタの一時ファイル
 *~
 *.swp
+
+# この PC だけの設定（VS Code・Claude Code）
+.vscode/
+.claude/
