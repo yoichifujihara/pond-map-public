@@ -300,7 +300,7 @@ form-action 'none'
   **CSPに追加していません**。
   仮に将来 `maps.gsi.go.jp`・`www.google.com` を iframe や API で読み込もうとしても、
   現在のCSPがそれを拒否します。
-- v1.1 で「重ねるハザードマップ」（`disaportal.gsi.go.jp`）へのリンクを削除しました。
+- v2.0 で「重ねるハザードマップ」（`disaportal.gsi.go.jp`）へのリンクを削除しました。
 
 ### Webサーバ側で設定していただきたいHTTPヘッダー（推奨）
 
