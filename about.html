@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!--
+  Content Security Policy（index.html と同じ）
+  このページは JavaScript を使いません。読み込むのはサイト内の CSS だけです。
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cyberjapandata.gsi.go.jp; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="石川県 ため池マップの目的、掲載しているデータの出典と時点、用語の説明、ご利用にあたっての注意、問い合わせ先をまとめたページです。">
+<link rel="icon" href="data:,">
+<title>このサイトについて｜石川県 ため池マップ</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <p class="site-name"><a href="index.html">石川県 ため池マップ</a></p>
+</header>
+
+<!--
+  ============================================================
+  このサイトについて
+  文章を変更する場合は、このファイルの中を書き換えてください。
+  データを更新したときは「対象」「掲載しているデータ」の時点・件数も合わせてください。
+  ============================================================
+-->
+<main class="about-page">
+
+  <h1>このサイトについて</h1>
+  <p class="updated">更新日：2026年12月</p>
+  <p><a class="open-map" href="index.html">地図を開く</a></p>
+
+  <h2 id="purpose">このサイトの目的</h2>
+  <p>石川県内の農業用ため池の位置と基礎情報を、地図上で確認できるサイトです。</p>
+
+  <h2 id="target">対象</h2>
+  <p>石川県内の農業用ため池 2,190か所（うち防災重点農業用ため池 1,156か所）。令和8年3月31日時点のデータです。</p>
+
+  <h2 id="features">できること</h2>
+  <ul>
+    <li><strong>探す</strong>：ため池名（よみがな）やため池コードの一部を入れて検索できます。</li>
+    <li><strong>絞り込む</strong>：市町を選んだり、「表示するため池」で「防災重点ため池のみ」を選んだりして、地図に出すため池を絞り込めます。</li>
+    <li><strong>情報を見る</strong>：地図上の丸を押すと、ため池名、ため池コード、市町、所在地、区分、堤高、堤頂長、総貯水量を表示します。防災重点農業用ため池は大きい赤い丸、その他のため池は小さい青い丸で示しています。</li>
+    <li><strong>外部地図で確認</strong>：ため池の情報の下のリンクから、その場所を地理院地図や Googleマップで開けます（新しいタブで開きます）。</li>
+    <li>同じ地点に複数のため池がある場合は、1つの丸にまとめ、押すとすべてのため池の情報を表示します。</li>
+  </ul>
+
+  <h2 id="data">掲載しているデータ</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th scope="col">データ</th><th scope="col">提供元・出典</th><th scope="col">時点</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>ため池の位置と諸元</td>
+          <td>石川県 農業基盤課「ため池データベース」を表示用に加工</td>
+          <td>令和8年3月31日</td>
+        </tr>
+        <tr>
+          <td>背景地図（淡色地図）</td>
+          <td><a href="https://maps.gsi.go.jp/development/ichiran.html" rel="noreferrer" referrerpolicy="no-referrer">国土地理院（地理院タイル）</a></td>
+          <td>随時更新</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>「記載なし」は、元のデータに値がないことを示します。</p>
+
+  <h2 id="terms">用語</h2>
+  <dl class="terms">
+    <dt>堤高</dt>
+    <dd>堤体（ため池の堤防）の基礎地盤から堤頂（堤の最上部）までの高さ（単位：m）。</dd>
+    <dt>堤頂長</dt>
+    <dd>堤頂（堤の最上部）の長さ（単位：m）。</dd>
+    <dt>総貯水量</dt>
+    <dd>満水時にため池に貯めることのできる水の量（単位：m³）。</dd>
+    <dt>防災重点農業用ため池</dt>
+    <dd>「防災重点農業用ため池に係る防災工事等の推進に関する特別措置法」に基づき、決壊した場合の浸水区域に家屋や公共施設等があり、周辺の区域に被害を及ぼすおそれがあるとして、石川県知事が指定したため池。</dd>
+  </dl>
+
+  <h2 id="notes">ご利用にあたっての注意</h2>
+  <div class="note">
+    <ul>
+      <li>本マップは農業用ため池の位置および基礎情報を表示するものです。最新の状況や詳細については石川県または各市町へお問い合わせください。</li>
+      <li>地図上の位置はため池の代表地点であり、水面の中心や堤体の位置と一致しない場合があります。掲載情報は実際の状況と異なる場合があります。</li>
+      <li>災害時の情報は、国・県・市町の発表をご確認ください。</li>
+      <li>背景地図は国土地理院の配信を直接読み込んでいます。配信が止まっているときや、通信できないときは表示されません。</li>
+    </ul>
+  </div>
+
+  <h2 id="privacy">利用者の情報について</h2>
+  <ul>
+    <li>このサイトは、Cookie、アクセス解析、位置情報（GPS）を使いません。入力した検索語や選んだため池を、どこにも送りません。</li>
+    <li>地図を表示するために、ブラウザが国土地理院の配信サーバから地図の画像を読み込みます。このとき、国土地理院には表示している範囲の地図の画像の要求と、閲覧者の IP アドレスが届きます（Web 上の地図に共通する仕組みです）。</li>
+  </ul>
+
+  <h2 id="contact">問い合わせ先</h2>
+  <p>石川県 農業基盤課</p>
+
+  <h2 id="software">使用しているソフトウェア</h2>
+  <p>地図の表示に <a href="https://leafletjs.com/" rel="noreferrer" referrerpolicy="no-referrer">Leaflet</a> 1.9.4（BSD 2-Clause License）を使用しています。サイト内に置いており、外部から読み込むことはありません。</p>
+
+</main>
+
+<footer class="site-footer">
+  <p><a href="index.html">地図を開く</a></p>
+  <p>石川県 ため池マップ　版：v1.1（2026年12月更新）</p>
+</footer>
+
+</body>
+</html>

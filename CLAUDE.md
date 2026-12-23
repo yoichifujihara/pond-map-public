@@ -364,6 +364,7 @@ Leafletだけでは実現できない明確な理由があるか確認する。
 ishikawa-tameike-map-public/
 ├─ CLAUDE.md
 ├─ index.html
+├─ about.html   （このサイトについて。JavaScript なしの静的ページ）
 ├─ README.txt
 ├─ SECURITY.md
 ├─ data/

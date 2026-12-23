@@ -96,9 +96,15 @@ JSON から使用するのは**検証済みの `lat` / `lon` の数値のみ**�
 URL に含まれるのは数字・小数点・符号のみです。
 JSON 側の値でリンク先ドメインを差し替えることはできません。
 
+このほか `about.html`（このサイトについて）に、出典の説明として
+国土地理院（`maps.gsi.go.jp`）と Leaflet（`leafletjs.com`）の公式ページへの
+通常の `<a>` リンクが2つあります（`rel="noreferrer"`・`referrerpolicy="no-referrer"`）。
+これらもクリックしたときにだけ遷移し、ページを開いただけでは通信しません。
+
 同一オリジンで読み込むファイルは次のとおりです。
 
 - `index.html`
+- `about.html`（「このサイトについて」。JavaScript を使わない文章だけのページ）
 - `assets/css/style.css`
 - `assets/js/app.js`
 - `assets/vendor/leaflet/leaflet.css`
@@ -234,8 +240,8 @@ URL から外部リソースを読み込むこともありません。
 
 ## 6. Content Security Policy（CSP）
 
-`index.html` の `<head>` 内に `<meta http-equiv="Content-Security-Policy">`
-として、次のポリシーを設定済みです。
+`index.html` と `about.html` の `<head>` 内に `<meta http-equiv="Content-Security-Policy">`
+として、次のポリシーを設定済みです（2つのページで同じ内容）。
 
 ```
 default-src 'self';
