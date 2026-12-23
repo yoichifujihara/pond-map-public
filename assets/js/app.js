@@ -47,7 +47,7 @@
     fallbackCenter: [36.75, 136.75],
     fallbackZoom: 8,
 
-    /* ため池を示す円の見た目（色だけでなく大きさでも区別します。
+    /* ため池を示す円の見た目（色で区別し、ポップアップの「区分」にも文字で表示します。
        円の大きさは下の markerRadius でズームに応じて変えます） */
     markerStyle: {
       color: '#0b3d6b',
@@ -59,19 +59,19 @@
     /* 防災重点農業用ため池の円（赤） */
     jutenMarkerStyle: {
       color: '#7f0000',
-      weight: 2,
+      weight: 1,
       opacity: 1,
       fillColor: '#d62728',
       fillOpacity: 0.9
     },
 
-    /* ズームに応じた円の半径（ピクセル）。
+    /* ズームに応じた円の半径（ピクセル。防災重点もその他も同じ大きさ）。
        広い範囲を表示しているときは円を小さくして、重なりで隠れないようにします。
        maxZoom 以下のズームでその行の大きさを使います（上から順に判定）。 */
     markerRadius: [
-      { maxZoom: 9,  juten: 4.5, other: 3 },
-      { maxZoom: 11, juten: 6,   other: 4 },
-      { maxZoom: 99, juten: 7,   other: 5 }
+      { maxZoom: 9,  radius: 3 },
+      { maxZoom: 11, radius: 4 },
+      { maxZoom: 99, radius: 5 }
     ],
 
     /* 地図上の円を指で押しやすくするための当たり判定の広さ（ピクセル） */
@@ -469,7 +469,7 @@
       var p = points[j];
       p.marker = L.circleMarker([p.lat, p.lon],
         p.juten ? CONFIG.jutenMarkerStyle : CONFIG.markerStyle);
-      p.marker.setRadius(radiusFor(zoom, p.juten));
+      p.marker.setRadius(radiusFor(zoom));
       /* ポップアップの中身は開いたときに組み立てる */
       p.marker.bindPopup(makePopupBuilder(p), options);
     }
@@ -478,20 +478,20 @@
   }
 
   /* ズームに応じた円の半径 */
-  function radiusFor(zoom, juten) {
+  function radiusFor(zoom) {
     var list = CONFIG.markerRadius;
     for (var i = 0; i < list.length; i++) {
       if (zoom <= list[i].maxZoom) {
-        return juten ? list[i].juten : list[i].other;
+        return list[i].radius;
       }
     }
-    return juten ? list[list.length - 1].juten : list[list.length - 1].other;
+    return list[list.length - 1].radius;
   }
 
   function updateRadius() {
-    var zoom = map.getZoom();
+    var radius = radiusFor(map.getZoom());
     for (var i = 0; i < points.length; i++) {
-      points[i].marker.setRadius(radiusFor(zoom, points[i].juten));
+      points[i].marker.setRadius(radius);
     }
   }
 
@@ -570,7 +570,7 @@
       }
     }
 
-    /* 小さい青の円が大きい赤の円に隠れないよう、防災重点 → それ以外 の順に描く */
+    /* 青の円が赤の円に隠れないよう、防災重点 → それ以外 の順に描く */
     for (var pass = 0; pass < 2; pass++) {
       for (var j = 0; j < points.length; j++) {
         var p = points[j];

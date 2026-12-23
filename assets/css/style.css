@@ -294,9 +294,9 @@ main {
 
 /* 地図上の円と同じ色・大きさ（app.js の markerStyle / jutenMarkerStyle） */
 .legend-mark-juten {
-  width: 16px;
-  height: 16px;
-  border: 2px solid #7f0000;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #7f0000;
   background: #d62728;
 }
 
@@ -487,15 +487,6 @@ main {
 .map-footer .source summary:focus {
   outline: 3px solid #b35c00;
   outline-offset: 1px;
-}
-
-.map-footer .about-link {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  min-height: 44px;
-  color: #14395e;
-  white-space: nowrap;
 }
 
 /* ---------- このサイトについて（about.html） ---------- */
