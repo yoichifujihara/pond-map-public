@@ -10,10 +10,10 @@
 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cyberjapandata.gsi.go.jp; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="石川県内の農業用ため池の位置および基礎情報を表示する地図です。">
+<meta name="description" content="石川県内の農業用ため池の位置と基礎情報（ため池名、ため池コード、市町、所在地、堤高、堤頂長、総貯水量、防災重点農業用ため池かどうか）を地図上で確認できます。市町、ため池名、ため池コードで検索できます。">
 <!-- favicon 未設定による不要なリクエストを防ぐための指定です。独自のアイコンを使う場合は差し替えてください。 -->
 <link rel="icon" href="data:,">
-<title>石川県 ため池マップ</title>
+<title>石川県 ため池マップ｜農業用ため池の位置と基礎情報</title>
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -25,6 +25,11 @@
 
 <main>
 
+  <noscript>
+    <p class="noscript">地図を表示するには、ブラウザの JavaScript を有効にしてください。
+    下の「このサイトについて」は、JavaScript が無効でもお読みいただけます。</p>
+  </noscript>
+
   <!-- 検索操作 -->
   <div class="controls">
     <div class="control-field">
@@ -34,8 +39,12 @@
       </select>
     </div>
     <div class="control-field">
-      <label for="name-input">ため池名</label>
-      <input type="text" id="name-input" autocomplete="off" placeholder="名称の一部を入力">
+      <label for="name-input">ため池名・コード</label>
+      <input type="text" id="name-input" autocomplete="off" placeholder="名称・よみがな・コードの一部">
+    </div>
+    <div class="control-check">
+      <input type="checkbox" id="juten-only">
+      <label for="juten-only">防災重点農業用ため池のみ表示</label>
     </div>
     <div class="control-buttons">
       <button type="button" id="search-button">検索</button>
@@ -52,20 +61,58 @@
     <ul id="result-list" class="result-list" aria-labelledby="results-heading"></ul>
   </div>
 
+  <!-- 凡例（色だけでなく丸の大きさでも区別しています） -->
+  <ul class="legend" aria-label="凡例">
+    <li><span class="legend-mark legend-mark-juten" aria-hidden="true"></span>防災重点農業用ため池（大きい朱色の丸）</li>
+    <li><span class="legend-mark legend-mark-other" aria-hidden="true"></span>その他のため池（小さい青色の丸）</li>
+  </ul>
+
   <!-- 地図 -->
   <div id="map" role="region" aria-label="ため池位置図"></div>
 
+  <!-- 背景地図を読み込めなかったときの案内 -->
+  <p id="map-message" class="map-message" role="status" hidden></p>
+
   <!--
     ============================================================
-    注意書き（文章を変更する場合はこの <li> の中を書き換えてください）
+    このサイトについて
+    文章を変更する場合は、この section の中を書き換えてください。
+    （JavaScript が無効でも読めるよう、文章はここに直接書いています）
     ============================================================
   -->
-  <section class="notes">
-    <h2>ご利用にあたっての注意</h2>
+  <section class="about" aria-labelledby="about-heading">
+    <h2 id="about-heading">このサイトについて</h2>
+    <p>石川県内の農業用ため池の位置と基礎情報を、地図上で確認できるサイトです。
+    市町、ため池名（よみがな）、ため池コードで検索できます。地図上の丸を押すと、そのため池の情報を表示します。</p>
+
+    <h3>掲載しているデータ</h3>
+    <p>出典：<span id="data-source">石川県 農業基盤課「ため池データベース」（令和8年3月31日時点）を表示用に加工</span></p>
+    <p>同じ地点に複数のため池がある場合は、1つの丸にまとめ、押すとすべてのため池の情報を表示します。</p>
+
+    <h3>用語</h3>
+    <dl class="terms">
+      <dt>堤高</dt>
+      <dd>堤体（ため池の堤防）の基礎地盤から堤頂（堤の最上部）までの高さ（単位：m）。</dd>
+      <dt>堤頂長</dt>
+      <dd>堤頂（堤の最上部）の長さ（単位：m）。</dd>
+      <dt>総貯水量</dt>
+      <dd>満水時にため池に貯めることのできる水の量（単位：m³）。</dd>
+      <dt>防災重点農業用ため池</dt>
+      <dd>「防災重点農業用ため池に係る防災工事等の推進に関する特別措置法」に基づき、決壊した場合の浸水区域に家屋や公共施設等があり、周辺の区域に被害を及ぼすおそれがあるとして、石川県知事が指定したため池。</dd>
+    </dl>
+
+    <h3>ご利用にあたっての注意</h3>
     <ul>
       <li>本マップは農業用ため池の位置および基礎情報を表示するものです。最新の状況や詳細については石川県または各市町へお問い合わせください。</li>
-      <li>地図上の位置や掲載情報は、実際の状況と異なる場合があります。</li>
+      <li>地図上の位置はため池の代表地点であり、水面の中心や堤体の位置と一致しない場合があります。掲載情報は実際の状況と異なる場合があります。</li>
+      <li>災害時の情報は、国・県・市町の発表をご確認ください。</li>
+      <li>「記載なし」は、元データに値がないことを示します。</li>
     </ul>
+
+    <h3>問い合わせ先</h3>
+    <p>石川県 農業基盤課</p>
+
+    <p class="version">版：v1.1（2026年12月更新）</p>
   </section>
 
 </main>

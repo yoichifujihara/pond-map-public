@@ -17,7 +17,7 @@
   var CONFIG = {
 
     /* ため池データ（同一サイト内のファイル） */
-    dataUrl: 'data/noto_ponds.json',
+    dataUrl: 'data/ishikawa_ponds.json',
 
     /* 背景地図：国土地理院 淡色地図 */
     tileUrl: 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
@@ -44,10 +44,10 @@
 
     /* データを読み込めなかった場合に地図が真っ白にならないための表示位置。
        通常の初期表示は、データの緯度経度から自動計算します。 */
-    fallbackCenter: [37.10, 136.95],
-    fallbackZoom: 9,
+    fallbackCenter: [36.75, 136.75],
+    fallbackZoom: 8,
 
-    /* ため池を示す円の見た目 */
+    /* ため池を示す円の見た目（色だけでなく大きさでも区別します） */
     markerStyle: {
       radius: 5,
       color: '#0b3d6b',
@@ -56,18 +56,32 @@
       fillColor: '#2f7fd0',
       fillOpacity: 0.85
     },
+    /* 防災重点農業用ため池の円 */
+    jutenMarkerStyle: {
+      radius: 7,
+      color: '#6b1d00',
+      weight: 2,
+      opacity: 1,
+      fillColor: '#e8590c',
+      fillOpacity: 0.9
+    },
 
-    /* ポップアップに表示する数値項目。
+    /* 地図上の円を指で押しやすくするための当たり判定の広さ（ピクセル） */
+    tapTolerance: 6,
+
+    /* 防災重点農業用ため池の表記（ポップアップの「区分」欄と件数表示） */
+    jutenLabel: '防災重点農業用ため池',
+    otherLabel: 'その他のため池',
+
+    /* ポップアップに表示する数値項目（単位は県提供データの見出しによる）。
        ------------------------------------------------------
-       ※ 項目名（label）と単位（unit）は元データからは確定できないため、
-          正式な項目名・単位が判明した場合はここを書き換えてください。
-          unit は '' のままであれば単位を表示しません。
+       項目を増やす・減らす場合は、この一覧を書き換えてください。
+       unit が '' の場合は単位を表示しません。
        ------------------------------------------------------ */
     numericFields: [
-      { key: 'dam_h', label: '堤高',   unit: '' },
-      { key: 'crest', label: '堤頂長', unit: '' },
-      { key: 'vol',   label: '貯水量', unit: '' },
-      { key: 'area',  label: '面積',   unit: '' }
+      { key: 'dam_h', label: '堤高',     unit: ' m' },
+      { key: 'crest', label: '堤頂長',   unit: ' m' },
+      { key: 'vol',   label: '総貯水量', unit: ' m³' }
     ],
 
     /* ポップアップに表示する外部地図へのリンク。
@@ -93,13 +107,6 @@
         url: function (lat, lon) {
           return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lon;
         }
-      },
-      {
-        label: 'ハザードマップ',
-        title: '重ねるハザードマップ（国土交通省）を新しいタブで開きます',
-        url: function (lat, lon) {
-          return 'https://disaportal.gsi.go.jp/maps/index.html?ll=' + lat + ',' + lon + '&z=15';
-        }
       }
     ],
 
@@ -107,7 +114,10 @@
     externalLinksLabel: '外部地図で確認',
 
     /* 値がない場合の表示 */
-    emptyText: '－',
+    emptyText: '記載なし',
+
+    /* 問い合わせ先（エラー表示で使用。画面下の問い合わせ先は index.html に記載） */
+    contact: '石川県 農業基盤課',
 
     /* 名称検索の候補一覧に表示する最大件数 */
     maxResults: 100
@@ -121,19 +131,30 @@
   var map = null;
   var pondLayer = null;
 
-  /* entries[i] = { rec: 元レコード, cityName: 検索用市町名,
-                    nameKey: 検索用ため池名, marker: circleMarker } */
+  /* entries[i] = { rec: 元レコード, cityName: 検索用市町名, juten: 防災重点か,
+                    keys: 検索用文字列（名称・よみがな・コード）, point: 地点 } */
   var entries = [];
-  var visibleEntries = [];
+
+  /* 同じ地点（約1〜2m以内）のため池は1つの地点（円）にまとめます。
+     points[i] = { lat, lon, entries: [...], juten: 防災重点を含むか, marker } */
+  var points = [];
+
   var initialBounds = null;
+  var tileErrorShown = false;
+
+  /* 一覧から選んだため池（ポップアップで先頭に表示する） */
+  var selectedEntry = null;
 
   var elCitySelect = document.getElementById('city-select');
   var elNameInput = document.getElementById('name-input');
+  var elJutenOnly = document.getElementById('juten-only');
   var elSearchButton = document.getElementById('search-button');
   var elClearButton = document.getElementById('clear-button');
   var elStatus = document.getElementById('status');
+  var elMapMessage = document.getElementById('map-message');
   var elResults = document.getElementById('results');
   var elResultList = document.getElementById('result-list');
+  var elDataSource = document.getElementById('data-source');
 
 
   /* ==========================================================
@@ -153,16 +174,22 @@
 
   /* 検索用にそろえた文字列にする
      ・全角英数と半角英数の違いを吸収（NFKC正規化）
-     ・大文字小文字の違いを吸収                                */
+     ・大文字小文字の違いを吸収
+     ・カタカナをひらがなにそろえる（よみがな検索用）
+     ・「ヶ」「ケ」「ヵ」の表記の違いを吸収（例：三ヶ村／三ケ村）    */
   function toSearchKey(value) {
     var s = (value === null || value === undefined) ? '' : String(value);
     if (typeof s.normalize === 'function') {
       s = s.normalize('NFKC');
     }
+    s = s.replace(/[\u30a1-\u30f6]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 0x60);
+    });
+    s = s.replace(/\u3095/g, '\u304b').replace(/\u3096/g, '\u3051');  /* ゕ→か、ゖ→け */
     return s.toLowerCase();
   }
 
-  /* 文字列項目の表示値（空なら「－」） */
+  /* 文字列項目の表示値（空なら「記載なし」） */
   function displayText(value) {
     if (value === null || value === undefined) {
       return CONFIG.emptyText;
@@ -171,15 +198,22 @@
     return s === '' ? CONFIG.emptyText : s;
   }
 
-  /* 数値項目の表示値（空なら「－」、単位が設定されていれば付ける） */
+  /* 数値項目の表示値
+     ・値がない場合は「記載なし」（0 は 0 として表示）
+     ・数値は桁区切りを付け、単位を付ける
+     ・数値以外の文字（例：2.0／1.5）はそのまま表示する           */
   function displayNumber(value, unit) {
-    if (value === null || value === undefined || value === '') {
+    if (value === null || value === undefined) {
       return CONFIG.emptyText;
     }
-    if (typeof value === 'number' && !isFinite(value)) {
-      return CONFIG.emptyText;
+    if (typeof value === 'number') {
+      if (!isFinite(value)) {
+        return CONFIG.emptyText;
+      }
+      return value.toLocaleString('ja-JP', { maximumFractionDigits: 3 }) + unit;
     }
-    return String(value) + (unit ? unit : '');
+    var s = String(value).trim();
+    return s === '' ? CONFIG.emptyText : s + unit;
   }
 
   /* 緯度経度が数値であり、妥当な範囲に収まっているか */
@@ -251,28 +285,68 @@
     return wrap;
   }
 
-  function buildPopupContent(rec) {
-    var box = document.createElement('div');
-    box.className = 'pond-popup';
+  /* ため池1か所分の情報 */
+  function buildPondItem(entry) {
+    var rec = entry.rec;
+    var item = document.createElement('div');
+    item.className = 'pond-item';
 
     var title = document.createElement('h2');
     title.className = 'pond-name';
     title.textContent = displayText(rec.name);
-    box.appendChild(title);
+    item.appendChild(title);
 
     var dl = document.createElement('dl');
+    appendRow(dl, 'ため池コード', displayText(rec.code));
     /* 市町はポップアップでは元の値をそのまま表示する */
     appendRow(dl, '市町', displayText(rec.city));
     appendRow(dl, '所在地', displayText(rec.addr));
+    appendRow(dl, '区分', entry.juten ? CONFIG.jutenLabel : CONFIG.otherLabel);
 
     for (var i = 0; i < CONFIG.numericFields.length; i++) {
       var f = CONFIG.numericFields[i];
       appendRow(dl, f.label, displayNumber(rec[f.key], f.unit));
     }
-    box.appendChild(dl);
+    item.appendChild(dl);
+    return item;
+  }
 
-    box.appendChild(buildExternalLinks(rec.lat, rec.lon));
+  /* 1地点分のポップアップ。同じ座標に複数のため池があれば全件を並べる
+     （開いたときの絞り込み条件に合うものだけ） */
+  function buildPopupContent(point) {
+    var list = [];
+    for (var i = 0; i < point.entries.length; i++) {
+      if (matchesFilter(point.entries[i])) {
+        list.push(point.entries[i]);
+      }
+    }
+    if (list.length === 0) {
+      list = point.entries.slice();
+    }
 
+    /* 一覧から選んだため池があれば先頭にする（1回だけ使う） */
+    var idx = selectedEntry ? list.indexOf(selectedEntry) : -1;
+    if (idx > 0) {
+      list.splice(idx, 1);
+      list.unshift(selectedEntry);
+    }
+    selectedEntry = null;
+
+    var box = document.createElement('div');
+    box.className = 'pond-popup';
+
+    if (list.length > 1) {
+      var note = document.createElement('p');
+      note.className = 'pond-multi';
+      note.textContent = 'この地点には ' + list.length + ' か所のため池があります。';
+      box.appendChild(note);
+    }
+
+    for (var j = 0; j < list.length; j++) {
+      box.appendChild(buildPondItem(list[j]));
+    }
+
+    box.appendChild(buildExternalLinks(point.lat, point.lon));
     return box;
   }
 
@@ -283,7 +357,7 @@
 
   function createMap() {
     map = L.map('map', {
-      preferCanvas: true,
+      renderer: L.canvas({ tolerance: CONFIG.tapTolerance }),
       minZoom: CONFIG.tileMinZoom,
       maxZoom: CONFIG.tileMaxZoom
     });
@@ -291,11 +365,20 @@
     map.setView(CONFIG.fallbackCenter, CONFIG.fallbackZoom);
     map.attributionControl.setPrefix(CONFIG.attributionPrefix);
 
-    L.tileLayer(CONFIG.tileUrl, {
+    var tiles = L.tileLayer(CONFIG.tileUrl, {
       minZoom: CONFIG.tileMinZoom,
       maxZoom: CONFIG.tileMaxZoom,
       attribution: CONFIG.tileAttribution
-    }).addTo(map);
+    });
+    /* 背景地図が取得できないときは、1回だけ案内を出す */
+    tiles.on('tileerror', function () {
+      if (tileErrorShown) { return; }
+      tileErrorShown = true;
+      elMapMessage.textContent = '背景地図（国土地理院）の一部を読み込めませんでした。' +
+        '通信状況をご確認ください。（海上など、背景地図が用意されていない範囲もあります）';
+      elMapMessage.hidden = false;
+    });
+    tiles.addTo(map);
 
     pondLayer = L.layerGroup().addTo(map);
   }
@@ -315,8 +398,18 @@
     return null;
   }
 
+  /* データの出典を表示する（JSONに文字列があれば置き換える） */
+  function showDataSource(json) {
+    if (!elDataSource || !json || typeof json.source !== 'string') { return; }
+    var s = json.source.trim();
+    if (s !== '' && s.length <= 200) {
+      elDataSource.textContent = s;
+    }
+  }
+
   function buildEntries(records) {
     var skipped = 0;
+    var pointIndex = {};
 
     for (var i = 0; i < records.length; i++) {
       var rec = records[i];
@@ -329,24 +422,65 @@
         continue;
       }
 
-      var marker = L.circleMarker([rec.lat, rec.lon], CONFIG.markerStyle);
-      /* ポップアップの中身は開いたときに組み立てる */
-      marker.bindPopup(makePopupBuilder(rec));
+      /* 同じ地点（約1〜2m以内）のため池は1つの地点にまとめる。
+         緯度経度を小数5桁（約1m）のます目に分け、
+         同じます目と周りの8つのます目にある地点を探す。 */
+      var cy = Math.round(rec.lat * 1e5);
+      var cx = Math.round(rec.lon * 1e5);
+      var point = null;
+      for (var dy = -1; dy <= 1 && !point; dy++) {
+        for (var dx = -1; dx <= 1 && !point; dx++) {
+          var nearKey = (cy + dy) + ',' + (cx + dx);
+          if (Object.prototype.hasOwnProperty.call(pointIndex, nearKey)) {
+            point = pointIndex[nearKey];
+          }
+        }
+      }
+      if (!point) {
+        point = { lat: rec.lat, lon: rec.lon, entries: [], juten: false, marker: null };
+        pointIndex[cy + ',' + cx] = point;
+        points.push(point);
+      }
 
-      entries.push({
+      var entry = {
         rec: rec,
         cityName: toCityName(rec.city),
-        nameKey: toSearchKey(rec.name),
-        marker: marker
-      });
+        juten: rec.juten === true,
+        keys: [toSearchKey(rec.name), toSearchKey(rec.kana), toSearchKey(rec.code)],
+        point: point
+      };
+      point.entries.push(entry);
+      if (entry.juten) { point.juten = true; }
+      entries.push(entry);
+    }
+
+    var options = popupOptions();
+    for (var j = 0; j < points.length; j++) {
+      var p = points[j];
+      p.marker = L.circleMarker([p.lat, p.lon],
+        p.juten ? CONFIG.jutenMarkerStyle : CONFIG.markerStyle);
+      /* ポップアップの中身は開いたときに組み立てる */
+      p.marker.bindPopup(makePopupBuilder(p), options);
     }
 
     return skipped;
   }
 
-  function makePopupBuilder(rec) {
+  /* ポップアップの大きさを地図の大きさに合わせる。
+     左上の拡大・縮小ボタンに重ならないよう、左側を空けて表示する。 */
+  function popupOptions() {
+    var size = map.getSize();
+    return {
+      maxWidth: Math.max(200, Math.min(320, size.x - 130)),
+      maxHeight: Math.max(160, size.y - 110),
+      autoPanPaddingTopLeft: [64, 10],
+      autoPanPaddingBottomRight: [10, 10]
+    };
+  }
+
+  function makePopupBuilder(point) {
     return function () {
-      return buildPopupContent(rec);
+      return buildPopupContent(point);
     };
   }
 
@@ -371,12 +505,20 @@
      7. 表示の切り替え
      ========================================================== */
 
+  /* 市町と「防災重点のみ」の条件に合うか */
+  function matchesFilter(entry) {
+    var cityName = elCitySelect.value;
+    if (cityName !== '' && entry.cityName !== cityName) { return false; }
+    if (elJutenOnly.checked && !entry.juten) { return false; }
+    return true;
+  }
+
   function boundsOf(list) {
-    var points = [];
+    var latlngs = [];
     for (var i = 0; i < list.length; i++) {
-      points.push([list[i].rec.lat, list[i].rec.lon]);
+      latlngs.push([list[i].rec.lat, list[i].rec.lon]);
     }
-    return points.length > 0 ? L.latLngBounds(points) : null;
+    return latlngs.length > 0 ? L.latLngBounds(latlngs) : null;
   }
 
   function fitTo(bounds, maxZoom) {
@@ -384,31 +526,56 @@
     map.fitBounds(bounds, { padding: [24, 24], maxZoom: maxZoom });
   }
 
-  /* 市町の選択内容に合わせて地図上の地点を入れ替える */
-  function showCity(cityName, moveMap) {
+  /* 絞り込み条件に合わせて地図上の地点を入れ替える */
+  function applyFilter(moveMap) {
+    var cityName = elCitySelect.value;
+    var visible = [];
+    var jutenCount = 0;
+
     pondLayer.clearLayers();
-    visibleEntries = [];
 
     for (var i = 0; i < entries.length; i++) {
-      if (cityName === '' || entries[i].cityName === cityName) {
-        pondLayer.addLayer(entries[i].marker);
-        visibleEntries.push(entries[i]);
+      if (matchesFilter(entries[i])) {
+        visible.push(entries[i]);
+        if (entries[i].juten) { jutenCount++; }
+      }
+    }
+
+    /* 防災重点の円が上になるよう、それ以外 → 防災重点 の順に描く */
+    for (var pass = 0; pass < 2; pass++) {
+      for (var j = 0; j < points.length; j++) {
+        var p = points[j];
+        if (p.juten !== (pass === 1)) { continue; }
+        for (var k = 0; k < p.entries.length; k++) {
+          if (matchesFilter(p.entries[k])) {
+            pondLayer.addLayer(p.marker);
+            break;
+          }
+        }
       }
     }
 
     if (moveMap) {
-      if (cityName === '') {
+      if (cityName === '' && !elJutenOnly.checked) {
         fitTo(initialBounds, CONFIG.initialMaxZoom);
       } else {
-        fitTo(boundsOf(visibleEntries), CONFIG.cityMaxZoom);
+        fitTo(boundsOf(visible), cityName === '' ? CONFIG.initialMaxZoom : CONFIG.cityMaxZoom);
       }
     }
 
-    if (cityName === '') {
-      setStatus('全 ' + visibleEntries.length + ' か所のため池を表示しています。', false);
+    var head = (cityName === '') ? '全域' : cityName;
+    if (elJutenOnly.checked) {
+      setStatus(head + '：' + CONFIG.jutenLabel + ' ' + formatCount(visible.length) +
+        ' か所を表示しています。', false);
     } else {
-      setStatus(cityName + '：' + visibleEntries.length + ' か所を表示しています。', false);
+      setStatus(head + '：' + formatCount(visible.length) + ' か所のため池を表示しています（うち' +
+        CONFIG.jutenLabel + ' ' + formatCount(jutenCount) + ' か所）。', false);
     }
+    return visible.length;
+  }
+
+  function formatCount(n) {
+    return n.toLocaleString('ja-JP');
   }
 
   function clearResults() {
@@ -418,10 +585,18 @@
     elResults.hidden = true;
   }
 
-  /* 1か所へ移動してポップアップを開く */
+  /* 1か所へ移動してポップアップを開く（移動はアニメーションなし） */
   function focusEntry(entry) {
-    map.setView([entry.rec.lat, entry.rec.lon], CONFIG.focusZoom);
-    entry.marker.openPopup();
+    /* 地図の一部が画面の外にあるとき（検索結果の一覧で押し下げられたとき、
+       スマートフォンなど）は、地図を画面内へ移動する（アニメーションなし） */
+    var rect = map.getContainer().getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+      map.getContainer().scrollIntoView({ block: 'start' });
+    }
+    map.setView([entry.rec.lat, entry.rec.lon], CONFIG.focusZoom, { animate: false });
+    map.closePopup();
+    selectedEntry = entry;
+    entry.point.marker.openPopup();
   }
 
   /* 候補一覧を作る（すべて createElement / textContent） */
@@ -430,17 +605,20 @@
 
     for (var i = 0; i < matched.length && i < CONFIG.maxResults; i++) {
       var entry = matched[i];
+      var rec = entry.rec;
 
       var button = document.createElement('button');
       button.type = 'button';
 
       var nameSpan = document.createElement('span');
-      nameSpan.textContent = displayText(entry.rec.name);
+      nameSpan.className = 'result-name';
+      nameSpan.textContent = displayText(rec.name) + (entry.juten ? '（防災重点）' : '');
       button.appendChild(nameSpan);
 
       var subSpan = document.createElement('span');
       subSpan.className = 'result-sub';
-      subSpan.textContent = displayText(entry.rec.city) + '　' + displayText(entry.rec.addr);
+      subSpan.textContent = displayText(rec.city) + '　' + displayText(rec.addr) +
+        '　コード ' + displayText(rec.code);
       button.appendChild(subSpan);
 
       button.addEventListener('click', makeResultHandler(entry));
@@ -464,45 +642,59 @@
      8. 操作
      ========================================================== */
 
-  function onCityChange() {
+  function onFilterChange() {
     clearResults();
-    showCity(elCitySelect.value, true);
+    map.closePopup();
+    applyFilter(true);
+    /* 検索語が入っていれば、新しい条件で検索し直す */
+    if (toSearchKey(elNameInput.value).trim() !== '') {
+      onSearch();
+    }
   }
 
   function onSearch() {
     var keyword = toSearchKey(elNameInput.value).trim();
-    var cityName = elCitySelect.value;
 
-    /* 名称が空のときは市町の絞り込みだけを行う */
+    /* 名称が空のときは絞り込みだけを行う */
     if (keyword === '') {
       clearResults();
-      showCity(cityName, true);
+      map.closePopup();
+      applyFilter(true);
       return;
     }
+
+    applyFilter(false);
 
     var matched = [];
     for (var i = 0; i < entries.length; i++) {
       var entry = entries[i];
-      if (cityName !== '' && entry.cityName !== cityName) { continue; }
-      if (entry.nameKey.indexOf(keyword) >= 0) { matched.push(entry); }
+      if (!matchesFilter(entry)) { continue; }
+      for (var k = 0; k < entry.keys.length; k++) {
+        if (entry.keys[k].indexOf(keyword) >= 0) {
+          matched.push(entry);
+          break;
+        }
+      }
     }
 
     if (matched.length === 0) {
       clearResults();
-      setStatus('該当するため池はありませんでした。', false);
+      var filtered = elCitySelect.value !== '' || elJutenOnly.checked;
+      setStatus(filtered ? '選んだ条件（市町・防災重点）の中に、該当するため池はありませんでした。'
+        : '該当するため池はありませんでした。', false);
       return;
     }
 
     if (matched.length === 1) {
       renderResults(matched);
-      focusEntry(matched[0]);
       setStatus('該当 1 か所です。', false);
+      focusEntry(matched[0]);
       return;
     }
 
     renderResults(matched);
     if (matched.length > CONFIG.maxResults) {
-      setStatus('該当 ' + matched.length + ' か所のうち、はじめの ' +
+      setStatus('該当 ' + formatCount(matched.length) + ' か所のうち、はじめの ' +
         CONFIG.maxResults + ' か所を一覧に表示しています。', false);
     } else {
       setStatus('該当 ' + matched.length + ' か所です。一覧から選んでください。', false);
@@ -512,9 +704,10 @@
   function onClear() {
     elCitySelect.value = '';
     elNameInput.value = '';
+    elJutenOnly.checked = false;
     clearResults();
     map.closePopup();
-    showCity('', true);
+    applyFilter(true);
   }
 
 
@@ -525,21 +718,23 @@
   function start(json) {
     var records = extractPonds(json);
     if (!records) {
-      setStatus('ため池データの形式が正しくありません。', true);
+      fail('ため池データの形式が正しくありません。');
       return;
     }
 
+    showDataSource(json);
     var skipped = buildEntries(records);
 
     if (entries.length === 0) {
-      setStatus('表示できるため池データがありませんでした。', true);
+      fail('表示できるため池データがありませんでした。');
       return;
     }
 
     initialBounds = boundsOf(entries);
     fillCitySelect();
 
-    elCitySelect.addEventListener('change', onCityChange);
+    elCitySelect.addEventListener('change', onFilterChange);
+    elJutenOnly.addEventListener('change', onFilterChange);
     elSearchButton.addEventListener('click', onSearch);
     elClearButton.addEventListener('click', onClear);
     elNameInput.addEventListener('keydown', function (event) {
@@ -549,16 +744,16 @@
       }
     });
 
-    showCity('', true);
+    applyFilter(true);
 
     if (skipped > 0) {
-      setStatus('全 ' + entries.length + ' か所のため池を表示しています。' +
+      setStatus(elStatus.textContent +
         '（位置情報が正しくない ' + skipped + ' 件は表示していません）', false);
     }
   }
 
   function fail(message) {
-    setStatus(message, true);
+    setStatus(message + '　解決しない場合は ' + CONFIG.contact + ' へお問い合わせください。', true);
   }
 
   function init() {
